@@ -1,0 +1,739 @@
+import React, { useState, useRef } from 'react';
+import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
+import { ICONS, MOCK_ADMISSIONS } from '../constants';
+import { motion, AnimatePresence } from 'motion/react';
+import { PrescriptionTemplate } from '../components/PrescriptionTemplate';
+import { parseImportFile, downloadExcel, normalizeAppointmentRecord } from '../lib/importUtils';
+import { getAppointments, saveAppointment, saveBill, getPatients, getHospitalSettings } from '../lib/store';
+import { Upload, FileSpreadsheet, Download, Banknote, QrCode, CreditCard, Building2, Clock, CheckCircle2, DollarSign } from 'lucide-react';
+
+export default function Appointments() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [showToken, setShowToken] = useState<any>(null);
+  const [showPrescription, setShowPrescription] = useState<any>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
+
+  const handleAptFileImport = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setImportStatus(`Parsing ${file.name}...`);
+    try {
+      const { data, fileType } = await parseImportFile(file);
+      if (!data || data.length === 0) {
+        alert('No valid records found in the uploaded file.');
+        setImportStatus(null);
+        return;
+      }
+
+      let count = 0;
+      data.forEach((row: any, idx: number) => {
+        const newA = normalizeAppointmentRecord(row, idx);
+        saveAppointment(newA);
+
+        // Also add corresponding billing entry for financial reports
+        saveBill({
+          id: `B-${newA.id.replace(/[^0-9]/g, '') || idx}`,
+          patient: newA.patient,
+          type: 'OPD',
+          doctor: newA.doctor,
+          date: newA.date,
+          items: 1,
+          amount: newA.fees || 500,
+          paidAmount: newA.fees || 500,
+          dueAmount: 0,
+          status: 'Completed',
+          payment: 'Cash'
+        });
+        count++;
+      });
+
+      alert(`🎉 Successfully imported ${count} OPD Appointments from ${fileType.toUpperCase()} file (${file.name})!`);
+      setImportStatus(null);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      window.location.reload();
+    } catch (err: any) {
+      alert(`Failed to import file: ${err.message}`);
+      setImportStatus(null);
+    }
+  };
+
+  const handleExportAptsExcel = () => {
+    const apts = getAppointments();
+    const headers = ['ID', 'Patient ID', 'Appointment ID', 'Fees', 'Date', 'Patient Name', 'Doctor Name', 'Department', 'Time Slot', 'Status'];
+    const rows = apts.map((a: any, idx: number) => [
+      idx + 1,
+      a.patientId || `PAT-00${a.id}`,
+      a.id || `APT-10${idx}`,
+      a.amount || a.fees || 500,
+      a.date || new Date().toLocaleDateString('en-IN'),
+      a.patient || a.patientName || 'N/A',
+      a.doctor || 'Dr. Anita Mehta',
+      a.department || 'General Eye Care',
+      a.time || '10:00 AM',
+      a.status || 'Confirmed'
+    ]);
+    downloadExcel(`anand_hospital_opd_appointments_${new Date().toISOString().split('T')[0]}`, 'OPD Appointments', headers, rows);
+  };
+
+  const tabs = [
+    { name: 'Doctor Schedule', path: 'doctor-schedule', icon: 'Dashboard' },
+    { name: 'Book Appointment', path: 'book-appointment', icon: 'Patients' },
+    { name: 'Calendar', path: 'calendar', icon: 'Search' },
+  ];
+
+  const currentTab = tabs.find(t => location.pathname.includes(t.path))?.path || 'doctor-schedule';
+
+  return (
+    <div className="p-6">
+      {/* Hidden File Input for OPD Appointment import */}
+      <input 
+        type="file" 
+        ref={fileInputRef}
+        accept=".xlsx, .xls, .pdf, .csv, .json"
+        onChange={handleAptFileImport}
+        className="hidden"
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800 font-display">Appointment Scheduling</h1>
+          <p className="text-sm text-slate-500">Manage doctor visits and patient OPD appointments</p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3">
+          {importStatus && (
+            <span className="text-xs font-bold text-brand-primary animate-pulse px-2 py-1 bg-brand-primary/5 rounded-lg">
+              {importStatus}
+            </span>
+          )}
+
+          <button 
+            onClick={() => fileInputRef.current?.click()}
+            className="px-3.5 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-md hover:bg-brand-primary/90 transition-all flex items-center gap-1.5"
+            title="Import OPD Appointments from Excel (.xlsx), PDF (.pdf), CSV, or JSON"
+          >
+            <Upload size={14} />
+            Import OPD File
+          </button>
+
+          <button 
+            onClick={handleExportAptsExcel}
+            className="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-1.5"
+            title="Export OPD Appointments as Excel (.xlsx)"
+          >
+            <FileSpreadsheet size={14} />
+            Export Excel (.xlsx)
+          </button>
+
+          <div className="flex gap-2 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
+            {tabs.map((tab) => (
+              <button
+                key={tab.path}
+                onClick={() => navigate(`/appointments/${tab.path}`)}
+                className={`px-5 py-2 rounded-xl text-xs font-bold transition-all ${
+                  currentTab === tab.path ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20' : 'text-slate-500 hover:bg-slate-50'
+                }`}
+              >
+                {tab.name}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-3xl border border-slate-200 shadow-sm overflow-hidden min-h-[500px]">
+        <Routes>
+          <Route index element={<ScheduleView onPrintToken={setShowToken} onPrintPrescription={setShowPrescription} />} />
+          <Route path="doctor-schedule" element={<ScheduleView onPrintToken={setShowToken} onPrintPrescription={setShowPrescription} />} />
+          <Route path="book-appointment" element={<BookAppointment onShowToken={setShowToken} />} />
+          <Route path="calendar" element={<CalendarGridView />} />
+          <Route path="*" element={<div className="p-20 text-center text-slate-400">Section Active - Interface Initializing</div>} />
+        </Routes>
+      </div>
+
+      <AnimatePresence>
+        {showToken && (
+          <TokenPrint patient={showToken} onClose={() => setShowToken(null)} />
+        )}
+        {showPrescription && (
+          <PrescriptionTemplate 
+            patient={showPrescription} 
+            onClose={() => setShowPrescription(null)} 
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function CalendarGridView() {
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const today = new Date();
+  const currentMonth = today.toLocaleString('default', { month: 'long', year: 'numeric' });
+  
+  // Simple view of current month days
+  const calendarDays = Array.from({ length: 31 }, (_, i) => i + 1);
+
+  return (
+    <div className="p-8 h-full flex flex-col">
+      <div className="flex items-center justify-between mb-8">
+        <h3 className="text-xl font-black text-slate-800 tracking-tight">{currentMonth}</h3>
+        <div className="flex gap-2">
+           <button className="p-2 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"><ICONS.Plus className="rotate-180" size={16} /></button>
+           <button className="p-2 bg-slate-100 rounded-lg hover:bg-slate-200 transition-colors"><ICONS.Plus size={16} /></button>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-7 gap-px bg-slate-100 border border-slate-100 rounded-2xl overflow-hidden flex-1">
+        {days.map(day => (
+          <div key={day} className="bg-slate-50 p-4 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest">{day}</div>
+        ))}
+        {calendarDays.map(day => {
+          const hasEvent = day % 4 === 1;
+          const isToday = day === today.getDate();
+          return (
+            <div key={day} className={`bg-white p-4 min-h-[100px] transition-colors hover:bg-slate-50 relative group ${isToday ? 'ring-2 ring-inset ring-brand-primary' : ''}`}>
+               <span className={`text-xs font-bold ${isToday ? 'text-brand-primary' : 'text-slate-400'}`}>{day}</span>
+               {hasEvent && (
+                 <div className="mt-2 space-y-1">
+                   <div className="bg-brand-primary/10 text-brand-primary p-1.5 rounded-lg text-[9px] font-bold border border-brand-primary/20 truncate">
+                     Cataract - OT 1
+                   </div>
+                   {day === 9 && (
+                     <div className="bg-amber-100 text-amber-700 p-1.5 rounded-lg text-[9px] font-bold border border-amber-200 truncate">
+                       Glaucoma Review
+                     </div>
+                   )}
+                 </div>
+               )}
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void }) {
+  const settings = getHospitalSettings();
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <motion.div 
+        initial={{ scale: 0.9, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.9, opacity: 0 }}
+        className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col"
+      >
+        <div className="flex-1 bg-white print-content">
+          <div className="p-8 text-center border-b border-dashed border-slate-200">
+            <div className="flex flex-col items-center mb-4">
+              {settings.logoUrl ? (
+                <img src={settings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mb-2" />
+              ) : (
+                <div className="flex items-center gap-2 mb-1">
+                  <div className="w-8 h-8 bg-[#cc0066] text-white flex items-center justify-center rounded-sm font-bold text-xl">
+                    +
+                  </div>
+                  <div className="flex flex-col text-left">
+                    <span className="text-[#cc0066] font-black text-lg leading-tight uppercase tracking-tighter">आनन्द हॉस्पिटल</span>
+                    <span className="text-brand-primary text-[10px] font-bold leading-none uppercase">आई केयर सेन्टर</span>
+                  </div>
+                </div>
+              )}
+              <h3 className="text-lg font-black text-slate-800 tracking-tight text-center">{settings.hospitalName || 'Anand Hospital and Eye Care Center'}</h3>
+              <p className="text-[10px] text-slate-500 font-medium text-center">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+              <p className="text-[10px] text-slate-500 font-bold text-center mt-0.5">Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
+            </div>
+          </div>
+          
+          <div className="p-6">
+            <div className="text-center mb-6 print:mt-4">
+              <p className="text-xs text-brand-primary font-bold uppercase tracking-widest border-b border-brand-primary/20 pb-2 inline-block px-4">Token / Receipt</p>
+            </div>
+
+            <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
+              <table className="w-full text-[11px]">
+                <tbody className="divide-y divide-slate-200">
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 w-1/2 border-r border-slate-200">Appointment ID / Token No.</td>
+                    <td className="p-2 text-slate-700">A00680 / {patient.token || '5'}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Patient Name</td>
+                    <td className="p-2 text-slate-700 uppercase">{patient.patientName}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Age / Gender</td>
+                    <td className="p-2 text-slate-700">32 / {patient.gender || 'Male'}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Doctor</td>
+                    <td className="p-2 text-slate-700 uppercase">{patient.doctor || 'DR RAJU SINGH'}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Date</td>
+                    <td className="p-2 text-slate-700">{patient.date || new Date().toLocaleDateString('en-IN')}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Time</td>
+                    <td className="p-2 text-slate-700">{patient.time || '11:15 AM'}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Fees Billed</td>
+                    <td className="p-2 text-slate-700 font-bold">₹ {Number(patient.fees || patient.amount || 500).toFixed(2)}</td>
+                  </tr>
+                  <tr>
+                    <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Payment Mode</td>
+                    <td className="p-2 text-slate-800 font-bold flex items-center gap-1">
+                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200 text-[10px] uppercase font-black">
+                        {patient.paymentMode || patient.payment || 'Cash'}
+                      </span>
+                      {patient.txnRef && (
+                        <span className="text-[9px] text-slate-400 font-normal">({patient.txnRef})</span>
+                      )}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="mt-8 text-center space-y-4">
+              <p className="text-[10px] text-slate-400 max-w-[240px] mx-auto leading-relaxed">
+                Thank you for visiting Anand Hospital and Eye Care Center. Wishing you good health and speedy recovery.
+              </p>
+              
+              <div className="p-4 bg-slate-50 rounded-xl border border-dashed border-slate-300 text-left print:hidden">
+                 <p className="text-xs font-bold text-slate-700 mb-2">नोट :-</p>
+                 <ul className="text-[10px] text-slate-600 space-y-1 list-disc pl-4">
+                    <li>खुलने का समय (सोमवार से शनिवार) <span className="font-bold">सुबह 9 बजे से शाम 6 बजे तक</span></li>
+                    <li>रविवार बन्दी</li>
+                 </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="p-6 pt-0 flex gap-3">
+          <button 
+            onClick={onClose}
+            className="flex-1 px-4 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-colors"
+          >
+            Close
+          </button>
+          <button 
+            onClick={() => {
+              window.print();
+              onClose();
+            }}
+            className="flex-1 px-4 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all flex items-center justify-center gap-2"
+          >
+            <ICONS.Check size={14} />
+            Print Receipt
+          </button>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+function ScheduleView({ onPrintToken, onPrintPrescription }: { onPrintToken: (data: any) => void, onPrintPrescription: (patient: any) => void }) {
+  const timeSlots = ['09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'];
+  
+  return (
+    <div className="p-8">
+      <div className="flex items-center justify-between mb-6">
+        <h3 className="font-bold text-slate-700">Today's Schedule</h3>
+        <div className="flex items-center gap-4">
+           <button className="p-2 hover:bg-slate-50 rounded-lg"><ICONS.Search size={18} className="text-slate-400" /></button>
+           <button className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-xs font-bold border border-slate-200">
+             Filter: All Doctors
+           </button>
+        </div>
+      </div>
+
+      <div className="space-y-4">
+        {timeSlots.map((time, idx) => (
+          <div key={time} className="flex gap-6 items-start group">
+            <span className="text-xs font-bold text-slate-400 w-20 pt-1">{time}</span>
+            <div className={`flex-1 p-4 rounded-2xl border transition-all ${idx % 3 === 0 ? 'bg-brand-primary/5 border-brand-primary/20' : 'border-slate-100 group-hover:border-slate-200 bg-white'}`}>
+               {idx % 3 === 0 ? (
+                 <div className="flex items-center justify-between">
+                    <div>
+                      <p className="font-bold text-sm text-slate-800">Mahesh Kumar - <span className="text-brand-primary">Check-up</span></p>
+                      <p className="text-[10px] text-slate-500 font-medium mt-1">Ref by: Self | Dr. Gupta</p>
+                    </div>
+                    <div className="flex items-center gap-3">
+                      <button 
+                        onClick={() => onPrintPrescription && onPrintPrescription({ id: idx, name: 'Mahesh Kumar', age: 42, gender: 'Male', vitals: { bp: '130/85', pulse: '78', weight: '70kg', temp: '98.6F', spo2: '98%' } })}
+                        className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
+                        title="Generate Prescription Template"
+                      >
+                        <ICONS.Plus size={16} />
+                      </button>
+                      <button 
+                        onClick={() => onPrintToken({ patientName: 'Mahesh Kumar', time, doctor: 'Dr. Gupta', token: '42' })}
+                        className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
+                        title="Print Token"
+                      >
+                        <ICONS.Reports size={16} />
+                      </button>
+                      <span className="px-3 py-1 bg-brand-primary/10 text-brand-primary rounded-full text-[10px] font-bold">Confirmed</span>
+                    </div>
+                 </div>
+               ) : (
+                 <button className="text-[10px] font-bold text-slate-300 uppercase tracking-widest hover:text-brand-primary transition-colors text-left">+ Book Slot</button>
+               )}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) {
+  const [patientName, setPatientName] = useState('');
+  const [gender, setGender] = useState('Male');
+  const [age, setAge] = useState('35');
+  const [mobile, setMobile] = useState('');
+  const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
+  const [timeSlot, setTimeSlot] = useState('10:30 AM');
+  const [doctor, setDoctor] = useState('Dr. Anita Mehta');
+  const [department, setDepartment] = useState('General Eye Care');
+  const [fees, setFees] = useState(500);
+  const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Card' | 'Net Banking' | 'Pending'>('Cash');
+  const [txnRef, setTxnRef] = useState('');
+  const [bookingSuccessMsg, setBookingSuccessMsg] = useState('');
+
+  const registeredPatients = getPatients();
+
+  const handleSelectExistingPatient = (e: React.ChangeEvent<HTMLSelectElement>) => {
+    const pId = e.target.value;
+    if (!pId) return;
+    const found = registeredPatients.find((p: any) => p.id.toString() === pId || p.customId === pId);
+    if (found) {
+      setPatientName(found.name);
+      if (found.gender) setGender(found.gender);
+      if (found.age) setAge(found.age.toString());
+      if (found.mobile) setMobile(found.mobile);
+    }
+  };
+
+  const handleBooking = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!patientName.trim()) {
+      alert('Please enter patient name');
+      return;
+    }
+
+    const tokenNum = Math.floor(Math.random() * 80 + 10).toString();
+    const aptId = `APT-${Date.now().toString().slice(-5)}`;
+    const billId = `B-OPD${Date.now().toString().slice(-4)}`;
+
+    const newAppointment = {
+      id: aptId,
+      appointmentId: aptId,
+      patient: patientName,
+      patientName,
+      gender,
+      age,
+      mobile,
+      doctor,
+      department,
+      date,
+      time: timeSlot,
+      fees: Number(fees),
+      amount: Number(fees),
+      paymentMode,
+      txnRef,
+      token: tokenNum,
+      status: paymentMode === 'Pending' ? 'Pending Payment' : 'Confirmed'
+    };
+
+    // 1. Save Appointment into Store
+    saveAppointment(newAppointment);
+
+    // 2. Save OPD Bill into Store with selected Payment Mode
+    saveBill({
+      id: billId,
+      patient: patientName,
+      type: 'OPD',
+      doctor,
+      date,
+      items: 1,
+      amount: Number(fees),
+      paidAmount: paymentMode === 'Pending' ? 0 : Number(fees),
+      dueAmount: paymentMode === 'Pending' ? Number(fees) : 0,
+      status: paymentMode === 'Pending' ? 'Pending' : 'Completed',
+      payment: paymentMode,
+      phone: mobile || 'N/A'
+    });
+
+    setBookingSuccessMsg(`🎉 Appointment #${aptId} booked successfully!`);
+    setTimeout(() => setBookingSuccessMsg(''), 4000);
+
+    // 3. Open Token Receipt modal
+    onShowToken(newAppointment);
+  };
+
+  const paymentModes = [
+    { id: 'Cash', label: 'Cash', icon: Banknote, color: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+    { id: 'UPI', label: 'UPI / QR', icon: QrCode, color: 'bg-purple-50 text-purple-700 border-purple-200' },
+    { id: 'Card', label: 'Debit / Credit Card', icon: CreditCard, color: 'bg-blue-50 text-blue-700 border-blue-200' },
+    { id: 'Net Banking', label: 'Net Banking', icon: Building2, color: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+    { id: 'Pending', label: 'Credit / Pending', icon: Clock, color: 'bg-amber-50 text-amber-700 border-amber-200' },
+  ] as const;
+
+  return (
+    <form onSubmit={handleBooking} className="p-8 max-w-3xl mx-auto space-y-6">
+      <div className="flex items-center justify-between border-b border-slate-100 pb-4">
+        <div>
+          <h2 className="text-xl font-black text-slate-800 tracking-tight font-display">Book OPD Appointment</h2>
+          <p className="text-xs text-slate-500">Register new visit & collect appointment consultation fee</p>
+        </div>
+        {bookingSuccessMsg && (
+          <span className="text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl animate-bounce">
+            {bookingSuccessMsg}
+          </span>
+        )}
+      </div>
+
+      {/* Patient Information */}
+      <div className="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 space-y-4">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-full bg-brand-primary"></span>
+            1. Patient Details
+          </label>
+
+          {registeredPatients.length > 0 && (
+            <select 
+              onChange={handleSelectExistingPatient}
+              className="text-xs bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-slate-600 font-medium outline-none focus:ring-2 focus:ring-brand-primary/20"
+            >
+              <option value="">-- Auto-fill Registered Patient --</option>
+              {registeredPatients.map((p: any) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.customId || `#${p.id}`}) - {p.mobile || 'No Mobile'}
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="md:col-span-2 space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Patient Name *</label>
+            <input 
+              required
+              value={patientName}
+              onChange={(e) => setPatientName(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10 transition-all font-medium text-slate-800" 
+              placeholder="e.g. Ramesh Chandra Verma" 
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Mobile Number</label>
+            <input 
+              value={mobile}
+              onChange={(e) => setMobile(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary focus:ring-2 focus:ring-brand-primary/10 transition-all font-medium text-slate-800" 
+              placeholder="+91 98765 43210" 
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Age (Years)</label>
+            <input 
+              type="number"
+              value={age}
+              onChange={(e) => setAge(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800" 
+              placeholder="35"
+            />
+          </div>
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Gender</label>
+            <select 
+              value={gender}
+              onChange={(e) => setGender(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
+            >
+              <option value="Male">Male</option>
+              <option value="Female">Female</option>
+              <option value="Other">Other</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Doctor & Schedule Details */}
+      <div className="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 space-y-4">
+        <label className="text-xs font-black text-slate-700 uppercase tracking-wider flex items-center gap-1.5">
+          <span className="w-2 h-2 rounded-full bg-brand-primary"></span>
+          2. Doctor & Schedule
+        </label>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doctor</label>
+            <select 
+              value={doctor}
+              onChange={(e) => setDoctor(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
+            >
+              <option value="Dr. Anita Mehta">Dr. Anita Mehta (Chief Ophthalmologist)</option>
+              <option value="Dr. Sameer Kumar">Dr. Sameer Kumar (Cataract Specialist)</option>
+              <option value="Dr. Raju Singh">Dr. Raju Singh (Retina Surgeon)</option>
+              <option value="Dr. V. K. Gupta">Dr. V. K. Gupta (Glaucoma Specialist)</option>
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Department</label>
+            <select 
+              value={department}
+              onChange={(e) => setDepartment(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
+            >
+              <option value="General Eye Care">General Eye Care</option>
+              <option value="Cataract & Refractive">Cataract & Refractive</option>
+              <option value="Retina Services">Retina Services</option>
+              <option value="Glaucoma Dept">Glaucoma Dept</option>
+              <option value="Cornea Services">Cornea Services</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Date</label>
+            <input 
+              type="date" 
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800" 
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Time Slot</label>
+            <select 
+              value={timeSlot}
+              onChange={(e) => setTimeSlot(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
+            >
+              <option value="09:30 AM">09:30 AM</option>
+              <option value="10:30 AM">10:30 AM</option>
+              <option value="11:30 AM">11:30 AM</option>
+              <option value="12:30 PM">12:30 PM</option>
+              <option value="02:30 PM">02:30 PM</option>
+              <option value="04:30 PM">04:30 PM</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Payment Collection & Payment Mode Section */}
+      <div className="bg-emerald-50/50 p-5 rounded-2xl border border-emerald-200/80 space-y-4">
+        <div className="flex items-center justify-between">
+          <label className="text-xs font-black text-emerald-900 uppercase tracking-wider flex items-center gap-1.5">
+            <DollarSign size={16} className="text-emerald-600" />
+            3. Fee Collection & Payment Mode
+          </label>
+          <span className="text-[10px] font-bold text-emerald-700 bg-emerald-100/80 px-2.5 py-0.5 rounded-full">
+            Required
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">OPD Consultation Fee (INR)</label>
+            <div className="relative">
+              <span className="absolute left-3.5 top-3 text-slate-400 font-bold text-sm">₹</span>
+              <input 
+                type="number"
+                min="0"
+                value={fees}
+                onChange={(e) => setFees(Number(e.target.value))}
+                className="w-full bg-white pl-8 pr-3 py-3 rounded-xl text-base font-bold text-slate-800 border border-slate-200 outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/20 transition-all"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">Select Payment Mode *</label>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {paymentModes.map((mode) => {
+                const Icon = mode.icon;
+                const isSelected = paymentMode === mode.id;
+                return (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => setPaymentMode(mode.id)}
+                    className={`p-2.5 rounded-xl text-xs font-bold transition-all border flex flex-col items-center justify-center gap-1 text-center ${
+                      isSelected 
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-md shadow-emerald-600/20 scale-[1.02]' 
+                        : 'bg-white text-slate-700 border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50'
+                    }`}
+                  >
+                    <Icon size={16} className={isSelected ? 'text-white' : 'text-slate-500'} />
+                    <span className="text-[11px] leading-tight">{mode.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+
+        {/* Transaction Reference Number if UPI/Card/NetBanking */}
+        {paymentMode !== 'Cash' && paymentMode !== 'Pending' && (
+          <div className="space-y-1.5 pt-1">
+            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">
+              {paymentMode} Transaction Ref / UPI ID / Auth Code (Optional)
+            </label>
+            <input 
+              value={txnRef}
+              onChange={(e) => setTxnRef(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-xs border border-slate-200 outline-none focus:border-emerald-500 transition-all font-mono"
+              placeholder={paymentMode === 'UPI' ? 'e.g. UPI-9012384912' : 'e.g. TXN-88491023'}
+            />
+          </div>
+        )}
+
+        {/* Summary Card */}
+        <div className="p-4 bg-white rounded-xl border border-emerald-200 flex items-center justify-between shadow-sm">
+          <div>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Total Payable Amount</p>
+            <div className="flex items-center gap-2 mt-0.5">
+              <span className="text-xl font-black text-slate-800">₹ {Number(fees).toFixed(2)}</span>
+              <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${
+                paymentMode === 'Pending' 
+                  ? 'bg-amber-50 text-amber-700 border-amber-200' 
+                  : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                Mode: {paymentMode}
+              </span>
+            </div>
+          </div>
+          <CheckCircle2 size={24} className="text-emerald-500" />
+        </div>
+      </div>
+
+      <button 
+        type="submit"
+        className="w-full py-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-2xl font-bold shadow-xl shadow-brand-primary/20 text-sm hover:scale-[1.01] active:scale-100 transition-all flex items-center justify-center gap-2"
+      >
+        <CheckCircle2 size={18} />
+        Confirm Appointment & Print Token Receipt
+      </button>
+    </form>
+  );
+}
