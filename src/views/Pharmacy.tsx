@@ -59,39 +59,63 @@ export default function Pharmacy() {
 }
 
 function MedicineMaster() {
+  const [searchQuery, setSearchQuery] = useState('');
   const [medicines, setMedicines] = useState([
     { category: 'Tablet', product: 'Moxikind-CV 625', generic: 'Amoxicillin + Clavulanic Acid', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
     { category: 'Drop', product: 'Refresh Tears', generic: 'Carboxymethylcellulose', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
     { category: 'Tablet', product: 'Predmet', generic: 'Prednisolone Acetate', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
+    { category: 'Drop', product: 'Moxicip Eye Drop', generic: 'Moxifloxacin 0.5%', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
+    { category: 'Ointment', product: 'Tobrapact Eye Ointment', generic: 'Tobramycin 0.3%', hsn: '3004', boxSize: '1x1', unit: 'Tube' },
+    { category: 'Tablet', product: 'Paracetamol 650mg', generic: 'Paracetamol', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
   ]);
 
   const [showAdd, setShowAdd] = useState(false);
-  const [newMed, setNewMed] = useState({ category: '', product: '', generic: '', hsn: '', boxSize: '', unit: '' });
+  const [newMed, setNewMed] = useState({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
 
   const handleAdd = () => {
     if(!newMed.product) return;
     setMedicines([newMed, ...medicines]);
     setShowAdd(false);
-    setNewMed({ category: '', product: '', generic: '', hsn: '', boxSize: '', unit: '' });
+    setNewMed({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
     alert('Medicine added to Master list successfully.');
   };
 
+  const filteredMedicines = medicines.filter(med => 
+    med.product.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    med.generic.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    med.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    med.hsn.toLowerCase().includes(searchQuery.toLowerCase())
+  );
+
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
-          <h3 className="font-bold text-slate-800">Medicine Master List</h3>
-          <p className="text-xs text-slate-500">Manage your product catalog and HSN codes</p>
+          <h3 className="font-bold text-slate-800 text-lg">Medicine Master List</h3>
+          <p className="text-xs text-slate-500">Manage your product catalog, generic compositions, and HSN codes</p>
         </div>
-        <button 
-          onClick={() => setShowAdd(true)}
-          className="px-6 py-2.5 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
-        >
-          + Add New Product
-        </button>
+        <div className="flex items-center gap-3">
+          <div className="relative">
+            <ICONS.Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input 
+              type="text"
+              placeholder="Search product, salt or HSN..."
+              value={searchQuery}
+              onChange={e => setSearchQuery(e.target.value)}
+              className="bg-slate-50 border border-slate-200 rounded-xl py-2 pl-9 pr-4 text-xs w-64 outline-none focus:border-brand-primary focus:bg-white transition-all"
+            />
+          </div>
+          <button 
+            onClick={() => setShowAdd(true)}
+            className="px-5 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all shrink-0 flex items-center gap-1.5"
+          >
+            <ICONS.Plus size={14} />
+            Add New Product
+          </button>
+        </div>
       </div>
 
-      <div className="border border-slate-100 rounded-3xl overflow-hidden">
+      <div className="border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
         <table className="w-full text-left">
           <thead className="bg-slate-50 border-b border-slate-100">
             <tr>
@@ -103,22 +127,29 @@ function MedicineMaster() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {medicines.map((med, i) => (
+            {filteredMedicines.map((med, i) => (
               <tr key={i} className="hover:bg-slate-50/50 transition-colors group">
                 <td className="px-6 py-4">
                   <p className="text-sm font-bold text-slate-700 group-hover:text-brand-primary transition-colors">{med.product}</p>
                 </td>
                 <td className="px-4 py-4">
-                  <span className="px-2 py-1 bg-slate-100 rounded text-[10px] font-bold text-slate-500 uppercase">{med.category}</span>
+                  <span className="px-2.5 py-1 bg-slate-100 rounded-lg text-[10px] font-bold text-slate-600 uppercase tracking-wider">{med.category}</span>
                 </td>
-                <td className="px-4 py-4 text-xs text-slate-500 italic">{med.generic}</td>
+                <td className="px-4 py-4 text-xs text-slate-500 italic font-medium">{med.generic}</td>
                 <td className="px-4 py-4">
                   <p className="text-xs font-bold text-slate-600">{med.boxSize}</p>
                   <p className="text-[10px] text-slate-400">{med.unit}</p>
                 </td>
-                <td className="px-4 py-4 text-right font-mono text-xs text-slate-400">{med.hsn}</td>
+                <td className="px-4 py-4 text-right font-mono text-xs text-slate-500 font-bold">{med.hsn}</td>
               </tr>
             ))}
+            {filteredMedicines.length === 0 && (
+              <tr>
+                <td colSpan={5} className="py-12 text-center text-slate-400 text-xs italic">
+                  No medicine matching "{searchQuery}" found in Master catalog.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -215,284 +246,6 @@ function MedicineMaster() {
                   className="flex-1 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all font-display"
                 >
                   Save Product to Master
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Pharmacy Printable Receipt Modal */}
-      <AnimatePresence>
-        {saleReceiptForPrint && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
-          >
-            <motion.div 
-              initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
-            >
-              {/* Receipt Header */}
-              <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
-                <div className="flex items-center gap-3">
-                  {settings.logoUrl ? (
-                    <img src={settings.logoUrl} alt="Hospital Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
-                  ) : (
-                    <div className="w-10 h-10 bg-brand-primary/20 rounded-2xl flex items-center justify-center text-brand-secondary font-black text-xl border border-brand-primary/30 print:hidden shrink-0">
-                      PH
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="font-bold text-lg tracking-tight font-display">{settings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">Reg No: {settings.registrationId || 'PH-2024-889'} | Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
-                    PHARMACY CASH MEMO
-                  </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo}</p>
-                </div>
-              </div>
-
-              {/* Info Grid */}
-              <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || 'Dr. Anita Mehta'}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.date} {saleReceiptForPrint.time || ''}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Method</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || 'Cash'}</p>
-                </div>
-              </div>
-
-              {/* Items Table */}
-              <div className="p-6">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] text-left">
-                      <th className="pb-2">#</th>
-                      <th className="pb-2">Medicine / Product</th>
-                      <th className="pb-2 text-center">Qty</th>
-                      <th className="pb-2 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {saleReceiptForPrint.cartItems ? (
-                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => (
-                        <tr key={idx} className="py-2">
-                          <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="py-2 font-bold text-slate-800">{item.name}</td>
-                          <td className="py-2 text-center font-mono">{item.qty}</td>
-                          <td className="py-2 text-right font-mono font-bold text-slate-900">
-                            ₹{(saleReceiptForPrint.total / (saleReceiptForPrint.items || 1)).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td className="py-2 text-slate-400 font-bold">1</td>
-                        <td className="py-2 font-bold text-slate-800">Pharmacy Medicines Bulk Order</td>
-                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items}</td>
-                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{saleReceiptForPrint.total?.toLocaleString()}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-
-                {/* Total Summary */}
-                <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
-                  {saleReceiptForPrint.discount > 0 && (
-                    <div className="flex justify-between text-emerald-600 font-medium">
-                      <span>Discount Concession:</span>
-                      <span className="font-mono font-bold">- ₹{saleReceiptForPrint.discount}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
-                    <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{saleReceiptForPrint.total?.toLocaleString()}.00</span>
-                  </div>
-                </div>
-
-                {/* Print Footer */}
-                <div className="mt-8 pt-6 border-t border-dashed border-slate-200 flex items-end justify-between text-[11px] text-slate-400">
-                  <div>
-                    <p className="font-bold text-slate-600">Computer Generated Pharmacy Bill</p>
-                    <p>Get well soon! Thank you for visiting.</p>
-                  </div>
-                  <div className="text-center border-t border-slate-300 pt-2 w-36">
-                    <span className="font-bold text-slate-700 block">Pharmacist Sign</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 print:hidden">
-                <button 
-                  onClick={() => {
-                    window.focus();
-                    window.print();
-                  }}
-                  className="px-5 py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs hover:bg-black transition-all flex items-center gap-2 shadow-md"
-                >
-                  <ICONS.Reports size={14} />
-                  Print Pharmacy Receipt
-                </button>
-                <button 
-                  onClick={() => setSaleReceiptForPrint(null)}
-                  className="px-5 py-2.5 bg-brand-primary text-white font-bold rounded-xl text-xs hover:bg-brand-secondary transition-all"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Pharmacy Printable Receipt Modal */}
-      <AnimatePresence>
-        {saleReceiptForPrint && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
-          >
-            <motion.div 
-              initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
-            >
-              {/* Receipt Header */}
-              <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
-                <div className="flex items-center gap-3">
-                  {settings.logoUrl ? (
-                    <img src={settings.logoUrl} alt="Hospital Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
-                  ) : (
-                    <div className="w-10 h-10 bg-brand-primary/20 rounded-2xl flex items-center justify-center text-brand-secondary font-black text-xl border border-brand-primary/30 print:hidden shrink-0">
-                      PH
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="font-bold text-lg tracking-tight font-display">{settings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">Reg No: {settings.registrationId || 'PH-2024-889'} | Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
-                    PHARMACY CASH MEMO
-                  </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo}</p>
-                </div>
-              </div>
-
-              {/* Info Grid */}
-              <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || 'Dr. Anita Mehta'}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.date} {saleReceiptForPrint.time || ''}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Method</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || 'Cash'}</p>
-                </div>
-              </div>
-
-              {/* Items Table */}
-              <div className="p-6">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] text-left">
-                      <th className="pb-2">#</th>
-                      <th className="pb-2">Medicine / Product</th>
-                      <th className="pb-2 text-center">Qty</th>
-                      <th className="pb-2 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {saleReceiptForPrint.cartItems ? (
-                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => (
-                        <tr key={idx} className="py-2">
-                          <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="py-2 font-bold text-slate-800">{item.name}</td>
-                          <td className="py-2 text-center font-mono">{item.qty}</td>
-                          <td className="py-2 text-right font-mono font-bold text-slate-900">
-                            ₹{(saleReceiptForPrint.total / (saleReceiptForPrint.items || 1)).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td className="py-2 text-slate-400 font-bold">1</td>
-                        <td className="py-2 font-bold text-slate-800">Pharmacy Medicines Bulk Order</td>
-                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items}</td>
-                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{saleReceiptForPrint.total?.toLocaleString()}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-
-                {/* Total Summary */}
-                <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
-                  {saleReceiptForPrint.discount > 0 && (
-                    <div className="flex justify-between text-emerald-600 font-medium">
-                      <span>Discount Concession:</span>
-                      <span className="font-mono font-bold">- ₹{saleReceiptForPrint.discount}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
-                    <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{saleReceiptForPrint.total?.toLocaleString()}.00</span>
-                  </div>
-                </div>
-
-                {/* Print Footer */}
-                <div className="mt-8 pt-6 border-t border-dashed border-slate-200 flex items-end justify-between text-[11px] text-slate-400">
-                  <div>
-                    <p className="font-bold text-slate-600">Computer Generated Pharmacy Bill</p>
-                    <p>Get well soon! Thank you for visiting.</p>
-                  </div>
-                  <div className="text-center border-t border-slate-300 pt-2 w-36">
-                    <span className="font-bold text-slate-700 block">Pharmacist Sign</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 print:hidden">
-                <button 
-                  onClick={() => {
-                    window.focus();
-                    window.print();
-                  }}
-                  className="px-5 py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs hover:bg-black transition-all flex items-center gap-2 shadow-md"
-                >
-                  <ICONS.Reports size={14} />
-                  Print Pharmacy Receipt
-                </button>
-                <button 
-                  onClick={() => setSaleReceiptForPrint(null)}
-                  className="px-5 py-2.5 bg-brand-primary text-white font-bold rounded-xl text-xs hover:bg-brand-secondary transition-all"
-                >
-                  Close
                 </button>
               </div>
             </motion.div>
