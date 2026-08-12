@@ -17,7 +17,7 @@ export const syncAllDataWithSupabase = async () => {
         fullAddress: s.full_address || DEFAULT_HOSPITAL_SETTINGS.fullAddress,
         currency: s.currency || DEFAULT_HOSPITAL_SETTINGS.currency,
         timeZone: s.time_zone || DEFAULT_HOSPITAL_SETTINGS.timeZone,
-        logoUrl: s.logo_url || ''
+        logoUrl: s.logo_url || DEFAULT_HOSPITAL_SETTINGS.logoUrl
       };
       localStorage.setItem('hospital_settings', JSON.stringify(settingsObj));
     }
@@ -180,7 +180,17 @@ export const syncAllDataWithSupabase = async () => {
 // --- Hospital Settings Store ---
 export const getHospitalSettings = (): HospitalSettings => {
   const saved = localStorage.getItem('hospital_settings');
-  if (saved) return JSON.parse(saved);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    return {
+      ...DEFAULT_HOSPITAL_SETTINGS,
+      ...parsed,
+      logoUrl: parsed.logoUrl || DEFAULT_HOSPITAL_SETTINGS.logoUrl,
+      fullAddress: parsed.fullAddress || DEFAULT_HOSPITAL_SETTINGS.fullAddress,
+      phoneNumbers: parsed.phoneNumbers || DEFAULT_HOSPITAL_SETTINGS.phoneNumbers,
+      hospitalName: parsed.hospitalName || DEFAULT_HOSPITAL_SETTINGS.hospitalName,
+    };
+  }
   localStorage.setItem('hospital_settings', JSON.stringify(DEFAULT_HOSPITAL_SETTINGS));
   return DEFAULT_HOSPITAL_SETTINGS;
 };
@@ -288,7 +298,18 @@ export const saveBillingConfig = (config: FeeMasters) => {
 // --- Bills Store ---
 export const getBills = () => {
   const saved = localStorage.getItem('hospital_bills');
-  if (saved) return JSON.parse(saved);
+  if (saved) {
+    const parsed = JSON.parse(saved);
+    const cleaned = parsed.filter((b: any) => 
+      !['B-9285', 'B-0054', 'B-9696'].includes(b.id) &&
+      !['Neha Gupta', 'Walk-in central Patient'].includes(b.patient)
+    );
+    if (cleaned.length !== parsed.length) {
+      localStorage.setItem('hospital_bills', JSON.stringify(cleaned));
+      window.dispatchEvent(new Event('storage'));
+    }
+    return cleaned;
+  }
   const defaultBills: any[] = [];
   localStorage.setItem('hospital_bills', JSON.stringify(defaultBills));
   return defaultBills;
@@ -424,18 +445,28 @@ export const addPharmacyStock = (newItems: any[]) => {
 };
 
 // --- Patients Store ---
+export const clearAllDemoData = () => {
+  localStorage.setItem('hospital_patients', JSON.stringify([]));
+  localStorage.setItem('hospital_bills', JSON.stringify([]));
+  localStorage.setItem('hospital_appointments', JSON.stringify([]));
+  localStorage.setItem('pharmacy_sales', JSON.stringify([]));
+  localStorage.setItem('ipd_admissions', JSON.stringify([]));
+  localStorage.removeItem('hospital_patients_backup');
+  window.dispatchEvent(new Event('storage'));
+};
+
 export const getPatients = () => {
   const saved = localStorage.getItem('hospital_patients');
   if (saved) return JSON.parse(saved);
-  localStorage.setItem('hospital_patients', JSON.stringify(MOCK_ADMISSIONS));
-  return MOCK_ADMISSIONS;
+  localStorage.setItem('hospital_patients', JSON.stringify([]));
+  return [];
 };
 
 export const resetPatients = async () => {
-  localStorage.setItem('hospital_patients', JSON.stringify(MOCK_ADMISSIONS));
+  localStorage.setItem('hospital_patients', JSON.stringify([]));
   localStorage.removeItem('hospital_patients_backup');
   window.dispatchEvent(new Event('storage'));
-  return MOCK_ADMISSIONS;
+  return [];
 };
 
 export const undoLastPatientImport = () => {

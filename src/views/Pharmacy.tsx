@@ -594,9 +594,7 @@ function StockInventory() {
 }
 
 function PurchaseEntry() {
-  const [purchaseItems, setPurchaseItems] = useState([
-    { id: '1', name: 'Refresh Tears Drops', hsn: '3004', batch: 'B-112', expiry: '2026-11', qty: 50, purRate: 140, total: 7000 },
-  ]);
+  const [purchaseItems, setPurchaseItems] = useState<any[]>([]);
   const [showMasterList, setShowMasterList] = useState(false);
 
   const MASTER_MEDICINES = [

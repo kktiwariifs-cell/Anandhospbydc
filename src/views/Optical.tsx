@@ -64,19 +64,7 @@ function SalesRegister() {
   useEffect(() => {
     const loadSales = () => {
       const hospitalBills = getBills().filter((b: any) => b.type === 'Optical');
-      const defaultOpt = [
-        { id: 'OPT/2026/088', patient: 'Rahul Mehta', date: '02/05/2026', time: '11:20 AM', treatment: 'Spectacles', amount: 5600, status: 'Ready', payment: 'UPI', type: 'Optical' },
-        { id: 'OPT/2026/089', patient: 'Sana Khan', date: '02/05/2026', time: '02:15 PM', treatment: 'Contact Lens', amount: 1200, status: 'Delivered', payment: 'Cash', type: 'Optical' },
-        { id: 'OPT/2026/090', patient: 'Deepak V.', date: '02/05/2026', time: '04:40 PM', treatment: 'Frame Only', amount: 2800, status: 'In Progress', payment: 'Card', type: 'Optical' },
-      ];
-      // Make unique
-      const merged = [...hospitalBills];
-      defaultOpt.forEach(d => {
-        if (!merged.some(m => m.id === d.id)) {
-          merged.push(d);
-        }
-      });
-      setAllSales(merged);
+      setAllSales(hospitalBills);
     };
 
     loadSales();
@@ -638,11 +626,10 @@ function OpticalBilling() {
 }
 
 function GlassOrders() {
-  const [orders, setOrders] = useState<any[]>([
-    { id: 'ORD-101', patient: 'Rajesh Kumar', prescription: 'DV: -2.50 Cyl: -0.75', status: 'In Production', date: 'Oct 12' },
-    { id: 'ORD-102', patient: 'Anita Sharma', prescription: 'Progressive Lens', status: 'Ready', date: 'Oct 11' },
-    { id: 'ORD-103', patient: 'Vihaan Singh', prescription: 'Anti-Glare coating', status: 'Pending Lab', date: 'Oct 12' },
-  ]);
+  const [orders, setOrders] = useState<any[]>(() => {
+    const saved = localStorage.getItem('optical_glass_orders');
+    return saved ? JSON.parse(saved) : [];
+  });
 
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [newOrder, setNewOrder] = useState({ patient: '', prescription: '', status: 'Pending Lab' });
@@ -659,19 +646,25 @@ function GlassOrders() {
       status: newOrder.status,
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     };
-    setOrders([o, ...orders]);
+    const updated = [o, ...orders];
+    setOrders(updated);
+    localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
     setShowNewOrder(false);
     setNewOrder({ patient: '', prescription: '', status: 'Pending Lab' });
   };
 
   const handleUpdateStatus = (id: string, current: string) => {
     const nextStatus = current === 'Pending Lab' ? 'In Production' : current === 'In Production' ? 'Ready' : 'Pending Lab';
-    setOrders(orders.map(o => o.id === id ? { ...o, status: nextStatus } : o));
+    const updated = orders.map(o => o.id === id ? { ...o, status: nextStatus } : o);
+    setOrders(updated);
+    localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
   };
 
   const handleDeleteOrder = (id: string) => {
     if (confirm('Void this Lab Glass Order?')) {
-      setOrders(orders.filter(o => o.id !== id));
+      const updated = orders.filter(o => o.id !== id);
+      setOrders(updated);
+      localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
     }
   };
 

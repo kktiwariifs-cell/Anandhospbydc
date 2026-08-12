@@ -14,7 +14,8 @@ import {
   dischargePatientFromBed,
   IPDBed,
   IPDAdmission,
-  getDoctors
+  getDoctors,
+  getHospitalSettings
 } from '../lib/store';
 
 export default function IPD() {
@@ -907,8 +908,21 @@ function Discharge() {
     setAdmissions(getIPDAdmissions().filter(a => a.status === 'Admitted'));
   };
 
+  const settings = getHospitalSettings();
+
   return (
-    <div className="p-8 space-y-8">
+    <div className="p-8 space-y-8 print:p-0">
+      {/* Printable Hospital Header */}
+      <div className="hidden print:block text-center border-b-2 border-slate-900 pb-4 mb-6">
+        {settings.logoUrl && (
+          <img src={settings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mx-auto mb-2" />
+        )}
+        <h1 className="text-2xl font-black uppercase text-slate-900">{settings.hospitalName || 'Anand Hospital and Eye Care Center'}</h1>
+        <p className="text-xs font-bold text-slate-700">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+        <p className="text-[10px] text-slate-500 font-mono">Reg. No: {settings.registrationId || 'REG-70150-UP'} | Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
+        <h2 className="text-base font-black text-brand-primary uppercase mt-3 tracking-widest border-t border-slate-200 pt-2">IPD Discharge Summary Slip</h2>
+      </div>
+
       <div className="max-w-2xl mx-auto space-y-8">
         <div className="text-center">
            <h3 className="text-2xl font-bold text-slate-800">Initiate Inpatient Discharge Protocol</h3>

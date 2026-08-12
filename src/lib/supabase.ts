@@ -54,7 +54,8 @@ export const DEFAULT_HOSPITAL_SETTINGS: HospitalSettings = {
   phoneNumbers: '+91 7015022218, +91 22 2456 7890',
   fullAddress: 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002',
   currency: 'INR (₹)',
-  timeZone: 'India (IST)'
+  timeZone: 'India (IST)',
+  logoUrl: "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 120' width='120' height='120'><rect width='120' height='120' rx='28' fill='%230E848F'/><path d='M60 25 C34 25 20 52 20 60 C20 68 34 95 60 95 C86 95 100 68 100 60 C100 52 86 25 60 25 Z' fill='none' stroke='%23FFFFFF' stroke-width='7' stroke-linecap='round'/><circle cx='60' cy='60' r='20' fill='%2310B981'/><circle cx='60' cy='60' r='10' fill='%23FFFFFF'/><path d='M60 46 V74 M46 60 H74' stroke='%230E848F' stroke-width='5' stroke-linecap='round'/></svg>"
 };
 
 export const DEFAULT_FEE_MASTERS: FeeMasters = {

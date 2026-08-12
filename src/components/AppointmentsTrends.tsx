@@ -1,7 +1,41 @@
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
-import { CHART_DATA, ICONS } from '../constants';
+import { useState, useEffect } from 'react';
+import { XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, AreaChart, Area } from 'recharts';
+import { ICONS } from '../constants';
+import { getAppointments } from '../lib/store';
 
 export default function AppointmentsTrends() {
+  const [chartData, setChartData] = useState<any[]>([]);
+
+  useEffect(() => {
+    const calculateTrends = () => {
+      const appointments = getAppointments();
+      const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      const counts: Record<string, number> = { Mon: 0, Tue: 0, Wed: 0, Thu: 0, Fri: 0, Sat: 0, Sun: 0 };
+
+      appointments.forEach((a: any) => {
+        if (a.date) {
+          const dayName = new Date(a.date).toLocaleDateString('en-US', { weekday: 'short' });
+          if (counts[dayName] !== undefined) {
+            counts[dayName] += 1;
+          }
+        }
+      });
+
+      const formatted = days.map(day => ({
+        name: day,
+        value: counts[day] || 0
+      }));
+
+      setChartData(formatted);
+    };
+
+    calculateTrends();
+    window.addEventListener('storage', calculateTrends);
+    return () => window.removeEventListener('storage', calculateTrends);
+  }, []);
+
+  const maxValue = Math.max(5, ...chartData.map(d => d.value || 0));
+
   return (
     <div className="bg-white rounded-2xl p-6 border border-slate-200 h-full shadow-sm">
       <div className="flex items-center justify-between mb-6">
@@ -16,7 +50,7 @@ export default function AppointmentsTrends() {
 
       <div className="h-[200px] w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <AreaChart data={CHART_DATA}>
+          <AreaChart data={chartData}>
             <defs>
               <linearGradient id="colorValue" x1="0" y1="0" x2="0" y2="1">
                 <stop offset="5%" stopColor="#10B981" stopOpacity={0.1}/>
@@ -33,7 +67,7 @@ export default function AppointmentsTrends() {
             />
             <YAxis 
               hide 
-              domain={[0, 8]}
+              domain={[0, maxValue]}
             />
             <Tooltip 
               contentStyle={{ 

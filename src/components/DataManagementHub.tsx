@@ -5,7 +5,7 @@ import {
   getAppointments, saveAppointment, 
   getPharmacySales, 
   getDoctors, 
-  downloadCSV, parseCSVText, undoLastPatientImport 
+  downloadCSV, parseCSVText, undoLastPatientImport, clearAllDemoData 
 } from '../lib/store';
 import { parseImportFile, downloadExcel, downloadExcelTemplate, normalizePatientRecord, normalizeBillingRecord, normalizeAppointmentRecord } from '../lib/importUtils';
 import { ICONS } from '../constants';
@@ -55,8 +55,8 @@ export function DataManagementHub() {
 
     // 1. Patient Records
     patients.forEach((p: any) => {
-      const patientAmt = Number(p.amount || (p.treatment?.toLowerCase().includes('surgery') ? 25000 : 500));
-      const paid = p.status === 'Discharged' || p.status === 'Registered' ? patientAmt : 0;
+      const patientAmt = Number(p.amount || 0);
+      const paid = Number(p.paidAmount || (patientAmt > 0 && (p.status === 'Discharged' || p.status === 'Registered') ? patientAmt : 0));
       list.push({
         rawId: p.id,
         id: `PAT-00${p.id}`,
@@ -100,7 +100,7 @@ export function DataManagementHub() {
 
     // 3. Appointments
     appointments.forEach((a: any) => {
-      const amt = Number(a.amount || 500);
+      const amt = Number(a.amount || a.fees || 0);
       const isConfirmed = a.status === 'Confirmed' || a.status === 'Completed';
       const paid = isConfirmed ? amt : 0;
       list.push({
@@ -108,14 +108,14 @@ export function DataManagementHub() {
         id: a.id || `APT-${a.patientId || '100'}`,
         patientName: a.patient || 'Scheduled Patient',
         module: 'Appointments',
-        subType: `${a.department || 'Opthalmology'} Visit (${a.time || '10:00 AM'})`,
+        subType: `${a.department || 'Ophthalmology'} Visit (${a.time || '10:00 AM'})`,
         doctor: a.doctor || 'Dr. Rajesh Gupta',
         date: a.date || new Date().toISOString().split('T')[0],
         status: a.status || 'Confirmed',
         billAmount: amt,
         paidAmount: paid,
         dueAmount: Math.max(0, amt - paid),
-        paymentMode: 'Cash / Counter',
+        paymentMode: a.paymentMode || 'Cash',
         phone: a.mobile || 'N/A',
         details: `Dept: ${a.department || 'Eye Care'} | Time Slot: ${a.time || '10:00 AM'}`
       });
@@ -463,16 +463,18 @@ export function DataManagementHub() {
 
           <button 
             onClick={() => {
-              undoLastPatientImport();
-              loadAllData();
-              setImportStatusMsg({ type: 'success', text: '↺ Patient records successfully restored to baseline!' });
-              setTimeout(() => setImportStatusMsg(null), 4000);
+              if (window.confirm('⚠️ Are you sure you want to clear ALL demo/old data across Patients, Bills, Appointments, Pharmacy, and IPD? This will remove all test records.')) {
+                clearAllDemoData();
+                loadAllData();
+                setImportStatusMsg({ type: 'success', text: '🧹 All demo and old records cleared successfully! System is clean.' });
+                setTimeout(() => setImportStatusMsg(null), 4000);
+              }
             }}
-            className="px-5 py-3 bg-amber-500 text-white rounded-2xl text-xs font-bold hover:bg-amber-600 transition-all shadow-lg shadow-amber-500/20 flex items-center gap-2"
-            title="Undo patient import and restore default patient records"
+            className="px-5 py-3 bg-rose-600 text-white rounded-2xl text-xs font-bold hover:bg-rose-700 transition-all shadow-lg shadow-rose-600/20 flex items-center gap-2"
+            title="Clear all old and dummy records from local storage"
           >
-            <RotateCcw size={16} />
-            Undo Patient Import
+            <Trash2 size={16} />
+            Clear All Demo Records
           </button>
 
           <button 

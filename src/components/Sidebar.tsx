@@ -1,14 +1,24 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ICONS, NAVIGATION } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
 import { NavLink, useLocation } from 'react-router-dom';
 import { ChevronDown } from 'lucide-react';
 import { useAuth } from '../AuthContext';
+import { getHospitalSettings } from '../lib/store';
 
 export default function Sidebar() {
   const location = useLocation();
   const { user, logout } = useAuth();
   const [expandedMenus, setExpandedMenus] = useState<string[]>([]);
+  const [hospitalSettings, setHospitalSettings] = useState(() => getHospitalSettings());
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setHospitalSettings(getHospitalSettings());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const toggleExpand = (name: string) => {
     setExpandedMenus(prev => 
@@ -23,12 +33,22 @@ export default function Sidebar() {
 
   return (
     <aside className="w-64 bg-white border-r border-slate-200 flex flex-col hidden lg:flex h-screen sticky top-0 shadow-sm">
-      <div className="p-6 flex items-center gap-3">
-        <div className="w-10 h-10 bg-brand-primary rounded-xl flex items-center justify-center text-white shadow-lg shadow-brand-primary/20">
-          <ICONS.Dashboard size={24} />
-        </div>
-        <div>
-          <span className="text-base font-bold font-display text-slate-800 tracking-tight block leading-tight">Anand Hospital</span>
+      <div className="p-6 flex items-center gap-3 border-b border-slate-100/80">
+        {hospitalSettings.logoUrl ? (
+          <img 
+            src={hospitalSettings.logoUrl} 
+            alt="Hospital Logo" 
+            className="w-11 h-11 object-contain rounded-xl p-1 bg-white border border-slate-200 shadow-sm shrink-0" 
+          />
+        ) : (
+          <div className="w-11 h-11 bg-brand-primary rounded-xl flex items-center justify-center text-white shadow-lg shadow-brand-primary/20 shrink-0 font-black text-lg">
+            AH
+          </div>
+        )}
+        <div className="min-w-0">
+          <span className="text-sm font-black font-display text-slate-800 tracking-tight block leading-tight truncate" title={hospitalSettings.hospitalName || 'Anand Hospital'}>
+            {hospitalSettings.hospitalName || 'Anand Hospital'}
+          </span>
           <span className="text-[10px] text-brand-primary font-black uppercase tracking-widest">{user?.role} Panel</span>
         </div>
       </div>

@@ -460,7 +460,7 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                   )}
                   <div>
                     <h3 className="font-bold text-lg tracking-tight font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">{hospitalSettings.fullAddress || 'Bansi Road, Basti, Uttar Pradesh 272001'} | Reg No: {hospitalSettings.registrationId || 'AH-2024-889'}</p>
+                    <p className="text-[10px] text-slate-300 print:text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'} | Reg No: {hospitalSettings.registrationId || 'REG-70150-UP'} | Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -1191,8 +1191,8 @@ function SalesRegister() {
                     <img src={hospitalSettings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mb-2" />
                   )}
                   <h2 className="text-xl font-black uppercase tracking-wider text-slate-900 font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
-                  <p className="text-[11px] font-medium text-slate-600">{hospitalSettings.fullAddress || 'Super Specialty Eye Hospital & Laser Center'}</p>
-                  <p className="text-[10px] text-slate-500 font-mono">Reg. No: {hospitalSettings.registrationId || 'H-2024'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
+                  <p className="text-[11px] font-bold text-slate-700">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+                  <p className="text-[10px] text-slate-500 font-mono font-semibold">Reg. No: {hospitalSettings.registrationId || 'REG-70150-UP'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
                 </div>
 
                 <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-3 mb-4">

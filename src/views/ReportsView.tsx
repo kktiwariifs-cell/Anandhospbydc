@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ICONS } from '../constants';
 import { DataManagementHub } from '../components/DataManagementHub';
+import { getPatients, getAppointments, getBills, getPharmacySales } from '../lib/store';
 import { 
   BarChart, 
   Bar, 
@@ -11,16 +12,35 @@ import {
   ResponsiveContainer 
 } from 'recharts';
 
-const REVENUE_DATA = [
-  { month: 'Jan', opd: 4000, ipd: 2400 },
-  { month: 'Feb', opd: 3000, ipd: 1398 },
-  { month: 'Mar', opd: 2000, ipd: 9800 },
-  { month: 'Apr', opd: 2780, ipd: 3908 },
-  { month: 'May', opd: 1890, ipd: 4800 },
-];
-
 export default function ReportsView() {
   const [activeTab, setActiveTab] = useState<'HUB' | 'ANALYTICS'>('HUB');
+
+  const [patients, setPatients] = useState<any[]>(() => getPatients());
+  const [appointments, setAppointments] = useState<any[]>(() => getAppointments());
+  const [bills, setBills] = useState<any[]>(() => getBills());
+  const [pharmacySales, setPharmacySales] = useState<any[]>(() => getPharmacySales());
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setPatients(getPatients());
+      setAppointments(getAppointments());
+      setBills(getBills());
+      setPharmacySales(getPharmacySales());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const totalPatients = patients.length;
+  const totalAppts = appointments.length;
+  const totalBills = bills.length;
+  const opdBillsSum = bills.filter((b: any) => b.type === 'OPD').reduce((s: number, b: any) => s + Number(b.amount || 0), 0);
+  const ipdBillsSum = bills.filter((b: any) => b.type === 'IPD').reduce((s: number, b: any) => s + Number(b.amount || 0), 0);
+
+  const revenueData = [
+    { name: 'OPD Billing', opd: opdBillsSum, ipd: 0 },
+    { name: 'IPD Admissions', opd: 0, ipd: ipdBillsSum },
+  ];
 
   return (
     <div className="p-6 space-y-6">
@@ -62,14 +82,14 @@ export default function ReportsView() {
         <div className="grid grid-cols-12 gap-6">
           {/* Metric Cards */}
           {[
-            { label: 'Patient Growth', val: '+12%', sub: 'vs last month', color: 'text-emerald-500' },
-            { label: 'Avg Waiting Time', val: '14m', sub: 'OPD Queue', color: 'text-brand-primary' },
-            { label: 'Recovery Rate', val: '98.2%', sub: 'Surgical Outcome', color: 'text-blue-500' },
-            { label: 'No-Show Rate', val: '4.5%', sub: 'Appointments', color: 'text-rose-500' },
+            { label: 'Total Registered Patients', val: totalPatients.toString(), sub: 'In System', color: 'text-emerald-600' },
+            { label: 'Total Appointments', val: totalAppts.toString(), sub: 'OPD Schedule', color: 'text-brand-primary' },
+            { label: 'Total Central Invoices', val: totalBills.toString(), sub: 'Billing Module', color: 'text-blue-600' },
+            { label: 'Pharmacy Sales Count', val: pharmacySales.length.toString(), sub: 'Pharmacy OTC', color: 'text-purple-600' },
           ].map((m, i) => (
             <div key={i} className="col-span-12 md:col-span-3 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm group hover:border-brand-primary transition-all">
               <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">{m.label}</p>
-              <p className={`text-2xl font-bold ${m.color}`}>{m.val}</p>
+              <p className={`text-2xl font-black ${m.color}`}>{m.val}</p>
               <p className="text-[10px] text-slate-500 font-medium mt-1">{m.sub}</p>
             </div>
           ))}
@@ -78,13 +98,13 @@ export default function ReportsView() {
           <div className="col-span-12 lg:col-span-8 bg-white p-6 rounded-3xl border border-slate-200 shadow-sm h-[400px]">
              <h3 className="text-lg font-bold text-slate-800 mb-6">Revenue Conversion (OPD vs IPD)</h3>
              <ResponsiveContainer width="100%" height="90%">
-                <BarChart data={REVENUE_DATA}>
+                <BarChart data={revenueData}>
                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
-                   <XAxis dataKey="month" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
+                   <XAxis dataKey="name" axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
                    <YAxis axisLine={false} tickLine={false} tick={{ fontSize: 12, fill: '#64748b' }} />
                    <Tooltip cursor={{ fill: '#f8fafc' }} contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.05)' }} />
-                   <Bar dataKey="opd" fill="#0E848F" radius={[4, 4, 0, 0]} />
-                   <Bar dataKey="ipd" fill="#10B981" radius={[4, 4, 0, 0]} />
+                   <Bar dataKey="opd" name="OPD Billing" fill="#0E848F" radius={[4, 4, 0, 0]} />
+                   <Bar dataKey="ipd" name="IPD Admissions" fill="#10B981" radius={[4, 4, 0, 0]} />
                 </BarChart>
              </ResponsiveContainer>
           </div>
@@ -93,10 +113,10 @@ export default function ReportsView() {
              <h3 className="text-lg font-bold text-slate-800 mb-6">Patient Queue Summary</h3>
              <div className="space-y-6">
                 {[
-                  { label: 'New Registrations', val: 142, icon: 'Patients', color: 'bg-blue-50 text-blue-600' },
-                  { label: 'Consultations done', val: 89, icon: 'Calendar', color: 'bg-emerald-50 text-emerald-600' },
-                  { label: 'Follow-ups pending', val: 24, icon: 'Clock', color: 'bg-amber-50 text-amber-600' },
-                  { label: 'Pharmacy checkouts', val: 104, icon: 'Billing', color: 'bg-purple-50 text-purple-600' },
+                  { label: 'New Registrations', val: totalPatients, icon: 'Patients', color: 'bg-blue-50 text-blue-600' },
+                  { label: 'Consultations scheduled', val: totalAppts, icon: 'Calendar', color: 'bg-emerald-50 text-emerald-600' },
+                  { label: 'Invoices Issued', val: totalBills, icon: 'Billing', color: 'bg-amber-50 text-amber-600' },
+                  { label: 'Pharmacy checkouts', val: pharmacySales.length, icon: 'Billing', color: 'bg-purple-50 text-purple-600' },
                 ].map((item, i) => {
                   const Icon = ICONS[item.icon as keyof typeof ICONS];
                   return (
