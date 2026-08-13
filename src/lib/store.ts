@@ -107,23 +107,32 @@ export const syncAllDataWithSupabase = async () => {
     }
 
     // 6. Sync Bills
+    try {
+      await supabase.from('bills').delete().in('id', ['B-9285', 'B-0054', 'B-9696']);
+      await supabase.from('bills').delete().in('patient', ['Neha Gupta', 'Walk-in central Patient']);
+    } catch (e) {
+      // Ignore cleanup error
+    }
+
     const { data: billData } = await supabase.from('bills').select('*').order('created_at', { ascending: false });
-    if (billData && billData.length > 0) {
-      const formattedBills = billData.map(b => ({
-        id: b.id,
-        patient: b.patient,
-        type: b.type || 'OPD',
-        doctor: b.doctor,
-        date: b.date,
-        items: b.items || 1,
-        amount: Number(b.amount || 500),
-        paidAmount: Number(b.paid_amount || 500),
-        dueAmount: Number(b.due_amount || 0),
-        status: b.status || 'Completed',
-        payment: b.payment || 'Cash',
-        billImageUrl: b.bill_image_url,
-        phone: b.phone
-      }));
+    if (billData) {
+      const formattedBills = billData
+        .filter(b => !['B-9285', 'B-0054', 'B-9696'].includes(b.id) && !['Neha Gupta', 'Walk-in central Patient'].includes(b.patient))
+        .map(b => ({
+          id: b.id,
+          patient: b.patient,
+          type: b.type || 'OPD',
+          doctor: b.doctor,
+          date: b.date,
+          items: b.items || 1,
+          amount: Number(b.amount || 500),
+          paidAmount: Number(b.paid_amount || 500),
+          dueAmount: Number(b.due_amount || 0),
+          status: b.status || 'Completed',
+          payment: b.payment || 'Cash',
+          billImageUrl: b.bill_image_url,
+          phone: b.phone
+        }));
       localStorage.setItem('hospital_bills', JSON.stringify(formattedBills));
     }
 
