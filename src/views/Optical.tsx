@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ICONS } from '../constants';
-import { getOpticalInventory, saveOpticalInventory, saveBill, getBills, getPatients, getHospitalSettings } from '../lib/store';
+import { getOpticalInventory, saveOpticalInventory, saveBill, getBills, getPatients, getHospitalSettings, getOpticalOrders, saveOpticalOrder, deleteOpticalOrder } from '../lib/store';
 import { Trash2, Plus, Edit2, RotateCcw, Eye, FileText } from 'lucide-react';
 
 export default function Optical() {
@@ -626,15 +626,18 @@ function OpticalBilling() {
 }
 
 function GlassOrders() {
-  const [orders, setOrders] = useState<any[]>(() => {
-    const saved = localStorage.getItem('optical_glass_orders');
-    return saved ? JSON.parse(saved) : [];
-  });
+  const [orders, setOrders] = useState<any[]>(getOpticalOrders);
+
+  useEffect(() => {
+    const handleStorage = () => setOrders(getOpticalOrders());
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const [showNewOrder, setShowNewOrder] = useState(false);
   const [newOrder, setNewOrder] = useState({ patient: '', prescription: '', status: 'Pending Lab' });
 
-  const handleCreateOrder = () => {
+  const handleCreateOrder = async () => {
     if (!newOrder.patient) {
       alert('Patient name is required');
       return;
@@ -646,25 +649,25 @@ function GlassOrders() {
       status: newOrder.status,
       date: new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
     };
-    const updated = [o, ...orders];
+    const updated = await saveOpticalOrder(o);
     setOrders(updated);
-    localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
     setShowNewOrder(false);
     setNewOrder({ patient: '', prescription: '', status: 'Pending Lab' });
   };
 
-  const handleUpdateStatus = (id: string, current: string) => {
+  const handleUpdateStatus = async (id: string, current: string) => {
     const nextStatus = current === 'Pending Lab' ? 'In Production' : current === 'In Production' ? 'Ready' : 'Pending Lab';
-    const updated = orders.map(o => o.id === id ? { ...o, status: nextStatus } : o);
-    setOrders(updated);
-    localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
+    const targetOrder = orders.find(o => o.id === id);
+    if (targetOrder) {
+      const updated = await saveOpticalOrder({ ...targetOrder, status: nextStatus });
+      setOrders(updated);
+    }
   };
 
-  const handleDeleteOrder = (id: string) => {
+  const handleDeleteOrder = async (id: string) => {
     if (confirm('Void this Lab Glass Order?')) {
-      const updated = orders.filter(o => o.id !== id);
+      const updated = await deleteOpticalOrder(id);
       setOrders(updated);
-      localStorage.setItem('optical_glass_orders', JSON.stringify(updated));
     }
   };
 

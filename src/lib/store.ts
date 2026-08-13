@@ -180,6 +180,150 @@ export const syncAllDataWithSupabase = async () => {
       localStorage.setItem('ipd_admissions', JSON.stringify(formattedAdms));
     }
 
+    // 9. Sync Pharmacy Sales
+    const { data: pharmSalesData } = await supabase.from('pharmacy_sales').select('*').order('created_at', { ascending: false });
+    if (pharmSalesData && pharmSalesData.length > 0) {
+      const formattedPharmSales = pharmSalesData.map(s => ({
+        id: s.id,
+        billNo: s.bill_no,
+        patientName: s.patient_name,
+        patientId: s.patient_id,
+        doctor: s.doctor,
+        prescriptionId: s.prescription_id,
+        saleType: s.sale_type,
+        date: s.date,
+        time: s.time,
+        itemsCount: Number(s.items_count || 0),
+        subtotal: Number(s.subtotal || 0),
+        discount: Number(s.discount || 0),
+        totalAmount: Number(s.total_amount || 0),
+        paymentMode: s.payment_mode,
+        status: s.status,
+        cartItems: s.cart_items || []
+      }));
+      localStorage.setItem('pharmacy_sales', JSON.stringify(formattedPharmSales));
+    }
+
+    // 10. Sync Pharmacy Inventory
+    const { data: pharmInvData } = await supabase.from('pharmacy_inventory').select('*');
+    if (pharmInvData && pharmInvData.length > 0) {
+      const formattedPharmInv = pharmInvData.map(i => ({
+        id: i.id,
+        name: i.name,
+        salt: i.salt,
+        batch: i.batch,
+        expiry: i.expiry,
+        sellingUnit: i.selling_unit,
+        looseUnit: i.loose_unit,
+        packingRatio: Number(i.packing_ratio || 10),
+        stock: Number(i.calculated_qty || 0),
+        price: Number(i.price_per_strip || 0)
+      }));
+      localStorage.setItem('pharmacy_inventory', JSON.stringify(formattedPharmInv));
+    }
+
+    // 11. Sync Optical Inventory
+    const { data: optInvData } = await supabase.from('optical_inventory').select('*');
+    if (optInvData && optInvData.length > 0) {
+      const formattedOptInv = optInvData.map(o => ({
+        id: o.id,
+        category: o.category,
+        name: o.name,
+        code: o.code,
+        qty: Number(o.qty || 0),
+        price: Number(o.price || 0)
+      }));
+      localStorage.setItem('optical_inventory', JSON.stringify(formattedOptInv));
+    }
+
+    // 12. Sync Optical Glass Orders
+    const { data: glassOrdersData } = await supabase.from('lab_glass_orders').select('*').order('created_at', { ascending: false });
+    if (glassOrdersData && glassOrdersData.length > 0) {
+      const formattedGlassOrders = glassOrdersData.map(g => ({
+        id: g.id,
+        patient: g.patient_name,
+        patientId: g.patient_id,
+        prescription: g.prescription_note,
+        status: g.status,
+        date: g.created_at ? new Date(g.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+      }));
+      localStorage.setItem('optical_glass_orders', JSON.stringify(formattedGlassOrders));
+    }
+
+    // 13. Sync OT Bookings
+    const { data: otData } = await supabase.from('ot_bookings').select('*').order('created_at', { ascending: false });
+    if (otData && otData.length > 0) {
+      const formattedOt = otData.map(o => ({
+        id: o.id,
+        patientName: o.patient_name,
+        patientId: o.patient_id,
+        surgeryType: o.surgery_type,
+        surgeon: o.surgeon,
+        anesthetist: o.anesthetist,
+        scrubNurse: o.scrub_nurse,
+        otRoom: o.ot_room,
+        startTime: o.start_time,
+        expectedDuration: o.expected_duration,
+        surgeryNotes: o.surgery_notes,
+        status: o.status
+      }));
+      localStorage.setItem('ot_bookings', JSON.stringify(formattedOt));
+    }
+
+    // 14. Sync OT Checklists
+    const { data: otCheckData } = await supabase.from('ot_checklists').select('*');
+    if (otCheckData && otCheckData.length > 0) {
+      localStorage.setItem('ot_checklists', JSON.stringify(otCheckData));
+    }
+
+    // 15. Sync Surgical Records
+    const { data: surgRecData } = await supabase.from('surgical_records').select('*').order('created_at', { ascending: false });
+    if (surgRecData && surgRecData.length > 0) {
+      localStorage.setItem('surgical_records', JSON.stringify(surgRecData));
+    }
+
+    // 16. Sync Discharge Summaries
+    const { data: dischargeData } = await supabase.from('discharge_summaries').select('*').order('created_at', { ascending: false });
+    if (dischargeData && dischargeData.length > 0) {
+      localStorage.setItem('discharge_summaries', JSON.stringify(dischargeData));
+    }
+
+    // 17. Sync OPD Diagnoses
+    const { data: opdDiagData } = await supabase.from('opd_diagnoses').select('*').order('created_at', { ascending: false });
+    if (opdDiagData && opdDiagData.length > 0) {
+      localStorage.setItem('opd_diagnoses', JSON.stringify(opdDiagData));
+    }
+
+    // 18. Sync Clinical Exams
+    const { data: examData } = await supabase.from('clinical_exams').select('*').order('created_at', { ascending: false });
+    if (examData && examData.length > 0) {
+      localStorage.setItem('clinical_exams', JSON.stringify(examData));
+    }
+
+    // 19. Sync Purchase Entries
+    const { data: purchaseData } = await supabase.from('purchase_entries').select('*').order('created_at', { ascending: false });
+    if (purchaseData && purchaseData.length > 0) {
+      localStorage.setItem('purchase_entries', JSON.stringify(purchaseData));
+    }
+
+    // 20. Sync Medicine Master
+    const { data: medMasterData } = await supabase.from('medicine_master').select('*');
+    if (medMasterData && medMasterData.length > 0) {
+      localStorage.setItem('medicine_master', JSON.stringify(medMasterData));
+    }
+
+    // 21. Sync Eye Tests Master
+    const { data: eyeTestsData } = await supabase.from('eye_tests_master').select('*');
+    if (eyeTestsData && eyeTestsData.length > 0) {
+      localStorage.setItem('eye_tests_master', JSON.stringify(eyeTestsData));
+    }
+
+    // 22. Sync OPD Queue
+    const { data: queueData } = await supabase.from('opd_queue').select('*').order('created_at', { ascending: false });
+    if (queueData && queueData.length > 0) {
+      localStorage.setItem('opd_queue', JSON.stringify(queueData));
+    }
+
     window.dispatchEvent(new Event('storage'));
   } catch (err) {
     console.warn('Supabase sync warning:', err);
@@ -379,15 +523,45 @@ export const getPharmacySales = () => {
   return [];
 };
 
-export const savePharmacySale = (sale: any) => {
+export const savePharmacySale = async (sale: any) => {
   const sales = getPharmacySales();
-  const updatedSales = [sale, ...sales];
-  localStorage.setItem('pharmacy_sales', JSON.stringify(updatedSales));
+  const idx = sales.findIndex((s: any) => s.id === sale.id);
+  if (idx >= 0) {
+    sales[idx] = { ...sales[idx], ...sale };
+  } else {
+    sales.unshift(sale);
+  }
+  localStorage.setItem('pharmacy_sales', JSON.stringify(sales));
   if (sale.cartItems) {
     deductPharmacyStock(sale.cartItems);
   }
   window.dispatchEvent(new Event('storage'));
-  return updatedSales;
+
+  try {
+    const payload = {
+      id: sale.id || `PH-${Date.now()}`,
+      bill_no: sale.billNo || sale.id || `BILL-${Date.now()}`,
+      patient_name: sale.patientName || sale.patient || 'Walk-in Patient',
+      patient_id: sale.patientId || null,
+      doctor: sale.doctor || null,
+      prescription_id: sale.prescriptionId || null,
+      sale_type: sale.saleType || 'Retail',
+      date: sale.date || new Date().toISOString().split('T')[0],
+      time: sale.time || new Date().toLocaleTimeString(),
+      items_count: sale.itemsCount || (sale.cartItems?.length || 1),
+      subtotal: sale.subtotal || sale.totalAmount || 0,
+      discount: sale.discount || 0,
+      total_amount: sale.totalAmount || 0,
+      payment_mode: sale.paymentMode || 'Cash',
+      status: sale.status || 'Completed',
+      cart_items: sale.cartItems || []
+    };
+    await supabase.from('pharmacy_sales').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving pharmacy sale to Supabase:', err);
+  }
+
+  return sales;
 };
 
 // Central Stock Inventory
@@ -407,9 +581,29 @@ export const getPharmacyInventory = () => {
   return DEFAULT_INVENTORY;
 };
 
-export const savePharmacyInventory = (inventory: any[]) => {
+export const savePharmacyInventory = async (inventory: any[]) => {
   localStorage.setItem('pharmacy_inventory', JSON.stringify(inventory));
   window.dispatchEvent(new Event('storage'));
+
+  try {
+    for (const item of inventory) {
+      const payload = {
+        id: item.id || `MED-${item.name.replace(/\s+/g, '-').toLowerCase()}`,
+        name: item.name,
+        salt: item.salt || null,
+        batch: item.batch || null,
+        expiry: item.expiry || null,
+        selling_unit: item.sellingUnit || 'Strip',
+        loose_unit: item.looseUnit || 'Tablet',
+        packing_ratio: item.packingRatio || 10,
+        calculated_qty: item.stock || 0,
+        price_per_strip: item.price || 0
+      };
+      await supabase.from('pharmacy_inventory').upsert(payload);
+    }
+  } catch (err) {
+    console.warn('Error saving pharmacy inventory to Supabase:', err);
+  }
 };
 
 export const deductPharmacyStock = (cartItems: { name: string; qty: number }[]) => {
@@ -451,6 +645,389 @@ export const addPharmacyStock = (newItems: any[]) => {
     }
   });
   savePharmacyInventory(inventory);
+};
+
+// --- Optical Glass Orders Store ---
+export const getOpticalOrders = () => {
+  const saved = localStorage.getItem('optical_glass_orders');
+  if (saved) return JSON.parse(saved);
+  return [];
+};
+
+export const saveOpticalOrder = async (order: any) => {
+  const orders = getOpticalOrders();
+  const idx = orders.findIndex((o: any) => o.id === order.id);
+  if (idx >= 0) {
+    orders[idx] = { ...orders[idx], ...order };
+  } else {
+    orders.unshift(order);
+  }
+  localStorage.setItem('optical_glass_orders', JSON.stringify(orders));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: order.id,
+      patient_name: order.patient || order.patientName,
+      patient_id: order.patientId || null,
+      prescription_note: order.prescription || null,
+      status: order.status || 'Pending Lab'
+    };
+    await supabase.from('lab_glass_orders').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving glass order to Supabase:', err);
+  }
+  return orders;
+};
+
+export const deleteOpticalOrder = async (id: string) => {
+  const orders = getOpticalOrders();
+  const filtered = orders.filter((o: any) => o.id !== id);
+  localStorage.setItem('optical_glass_orders', JSON.stringify(filtered));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    await supabase.from('lab_glass_orders').delete().eq('id', id);
+  } catch (err) {
+    console.warn('Error deleting glass order from Supabase:', err);
+  }
+  return filtered;
+};
+
+// --- OT & Surgery Store ---
+export const getOTBookings = () => {
+  const saved = localStorage.getItem('ot_bookings');
+  if (saved) return JSON.parse(saved);
+  return [];
+};
+
+export const saveOTBooking = async (booking: any) => {
+  const bookings = getOTBookings();
+  const idx = bookings.findIndex((b: any) => b.id === booking.id);
+  if (idx >= 0) {
+    bookings[idx] = { ...bookings[idx], ...booking };
+  } else {
+    bookings.unshift(booking);
+  }
+  localStorage.setItem('ot_bookings', JSON.stringify(bookings));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: booking.id,
+      patient_name: booking.patientName || booking.patient,
+      patient_id: booking.patientId || null,
+      surgery_type: booking.surgeryType || 'Cataract Phaco',
+      surgeon: booking.surgeon,
+      anesthetist: booking.anesthetist || null,
+      scrub_nurse: booking.scrubNurse || null,
+      ot_room: booking.otRoom || 'OT-1',
+      start_time: booking.startTime || null,
+      expected_duration: booking.expectedDuration || '60 Mins',
+      surgery_notes: booking.surgeryNotes || null,
+      status: booking.status || 'Scheduled'
+    };
+    await supabase.from('ot_bookings').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving OT booking to Supabase:', err);
+  }
+  return bookings;
+};
+
+export const deleteOTBooking = async (id: string) => {
+  const bookings = getOTBookings();
+  const filtered = bookings.filter((b: any) => b.id !== id);
+  localStorage.setItem('ot_bookings', JSON.stringify(filtered));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    await supabase.from('ot_bookings').delete().eq('id', id);
+  } catch (err) {
+    console.warn('Error deleting OT booking from Supabase:', err);
+  }
+  return filtered;
+};
+
+export const getOTChecklists = () => {
+  const saved = localStorage.getItem('ot_checklists');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveOTChecklist = async (checklist: any) => {
+  const list = getOTChecklists();
+  const idx = list.findIndex((c: any) => c.id === checklist.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...checklist };
+  else list.unshift(checklist);
+  localStorage.setItem('ot_checklists', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: checklist.id,
+      ot_booking_id: checklist.otBookingId || null,
+      patient_id: checklist.patientId || null,
+      patient_identity_verified: !!checklist.patientIdentityVerified,
+      consent_form_signed: !!checklist.consentFormSigned,
+      operative_site_marked: !!checklist.operativeSiteMarked,
+      allergies_noted: !!checklist.allergiesNoted,
+      blood_reports_verified: !!checklist.bloodReportsVerified,
+      npo_status_confirmed: !!checklist.npoStatusConfirmed,
+      vital_signs_stable: !!checklist.vitalSignsStable,
+      pre_medication_given: !!checklist.preMedicationGiven,
+      status: checklist.status || 'Ready for Surgery'
+    };
+    await supabase.from('ot_checklists').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving OT checklist to Supabase:', err);
+  }
+  return list;
+};
+
+export const getSurgicalRecords = () => {
+  const saved = localStorage.getItem('surgical_records');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveSurgicalRecord = async (record: any) => {
+  const list = getSurgicalRecords();
+  const idx = list.findIndex((r: any) => r.id === record.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...record };
+  else list.unshift(record);
+  localStorage.setItem('surgical_records', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: record.id,
+      ot_booking_id: record.otBookingId || null,
+      patient_id: record.patientId || null,
+      eye_operated: record.eyeOperated || 'Right',
+      lens_serial_no: record.lensSerialNo || null,
+      iol_power: record.iolPower || null,
+      instruments_used: record.instrumentsUsed || null,
+      complications: record.complications || 'None',
+      outcome: record.outcome || 'Successful',
+      detailed_surgery_notes: record.detailedSurgeryNotes || null
+    };
+    await supabase.from('surgical_records').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving surgical record to Supabase:', err);
+  }
+  return list;
+};
+
+export const getDischargeSummaries = () => {
+  const saved = localStorage.getItem('discharge_summaries');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveDischargeSummary = async (summary: any) => {
+  const list = getDischargeSummaries();
+  const idx = list.findIndex((s: any) => s.id === summary.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...summary };
+  else list.unshift(summary);
+  localStorage.setItem('discharge_summaries', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: summary.id,
+      patient_id: summary.patientId,
+      patient_name: summary.patientName,
+      discharge_type: summary.dischargeType || 'Routine / Improved',
+      follow_up_date: summary.followUpDate || null,
+      medication_on_discharge: summary.medicationOnDischarge || null,
+      financial_clearance_status: summary.financialClearanceStatus || 'Financial Clearance Done',
+      status: summary.status || 'Discharged'
+    };
+    await supabase.from('discharge_summaries').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving discharge summary to Supabase:', err);
+  }
+  return list;
+};
+
+export const getOpdDiagnoses = () => {
+  const saved = localStorage.getItem('opd_diagnoses');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveOpdDiagnosis = async (diag: any) => {
+  const list = getOpdDiagnoses();
+  const idx = list.findIndex((d: any) => d.id === diag.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...diag };
+  else list.unshift(diag);
+  localStorage.setItem('opd_diagnoses', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: diag.id,
+      patient_id: diag.patientId,
+      patient_name: diag.patientName || null,
+      doctor: diag.doctor || null,
+      diagnosis_notes: diag.diagnosisNotes || null,
+      icd10_codes: diag.icd10Codes || null,
+      prescription: diag.prescription || [],
+      status: diag.status || 'Finalized'
+    };
+    await supabase.from('opd_diagnoses').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving OPD diagnosis to Supabase:', err);
+  }
+  return list;
+};
+
+export const getClinicalExams = () => {
+  const saved = localStorage.getItem('clinical_exams');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveClinicalExam = async (exam: any) => {
+  const list = getClinicalExams();
+  const idx = list.findIndex((e: any) => e.id === exam.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...exam };
+  else list.unshift(exam);
+  localStorage.setItem('clinical_exams', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: exam.id,
+      patient_id: exam.patientId,
+      patient_name: exam.patientName || null,
+      right_eye_distant: exam.rightEyeDistant || '6/6',
+      right_eye_near: exam.rightEyeNear || 'N6',
+      left_eye_distant: exam.leftEyeDistant || '6/6',
+      left_eye_near: exam.leftEyeNear || 'N6',
+      anterior_segment_notes: exam.anteriorSegmentNotes || null
+    };
+    await supabase.from('clinical_exams').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving clinical exam to Supabase:', err);
+  }
+  return list;
+};
+
+export const getPurchaseEntries = () => {
+  const saved = localStorage.getItem('purchase_entries');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const savePurchaseEntry = async (entry: any) => {
+  const list = getPurchaseEntries();
+  const idx = list.findIndex((p: any) => p.id === entry.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...entry };
+  else list.unshift(entry);
+  localStorage.setItem('purchase_entries', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: entry.id,
+      vendor: entry.vendor || null,
+      invoice_no: entry.invoiceNo,
+      invoice_date: entry.invoiceDate || null,
+      gst_type: entry.gstType || 'Local (SGST+CGST)',
+      items: entry.items || [],
+      taxable_amt: entry.taxableAmt || 0,
+      gst_amt: entry.gstAmt || 0,
+      net_total: entry.netTotal || 0
+    };
+    await supabase.from('purchase_entries').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving purchase entry to Supabase:', err);
+  }
+  return list;
+};
+
+export const getMedicineMaster = () => {
+  const saved = localStorage.getItem('medicine_master');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveMedicineMaster = async (item: any) => {
+  const list = getMedicineMaster();
+  const idx = list.findIndex((m: any) => m.id === item.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...item };
+  else list.unshift(item);
+  localStorage.setItem('medicine_master', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: item.id,
+      name: item.name,
+      category: item.category || null,
+      hsn_code: item.hsnCode || '3004',
+      salt_name: item.saltName || null,
+      box_size: item.boxSize || null,
+      unit: item.unit || null
+    };
+    await supabase.from('medicine_master').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving medicine master to Supabase:', err);
+  }
+  return list;
+};
+
+export const getEyeTestsMaster = () => {
+  const saved = localStorage.getItem('eye_tests_master');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveEyeTestMaster = async (test: any) => {
+  const list = getEyeTestsMaster();
+  const idx = list.findIndex((t: any) => t.id === test.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...test };
+  else list.unshift(test);
+  localStorage.setItem('eye_tests_master', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: test.id,
+      test_name: test.testName,
+      short_name: test.shortName || null,
+      category: test.category || null,
+      standard_charges: test.standardCharges || 0
+    };
+    await supabase.from('eye_tests_master').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving eye test master to Supabase:', err);
+  }
+  return list;
+};
+
+export const getOpdQueue = () => {
+  const saved = localStorage.getItem('opd_queue');
+  return saved ? JSON.parse(saved) : [];
+};
+
+export const saveOpdQueue = async (item: any) => {
+  const list = getOpdQueue();
+  const idx = list.findIndex((q: any) => q.id === item.id);
+  if (idx >= 0) list[idx] = { ...list[idx], ...item };
+  else list.unshift(item);
+  localStorage.setItem('opd_queue', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+
+  try {
+    const payload = {
+      id: item.id,
+      patient_id: item.patientId,
+      patient_name: item.patientName,
+      doctor: item.doctor,
+      token_no: item.tokenNo,
+      queue_status: item.queueStatus || 'Waiting',
+      wait_time: item.waitTime || '~15 Mins',
+      date: item.date || new Date().toISOString().split('T')[0]
+    };
+    await supabase.from('opd_queue').upsert(payload);
+  } catch (err) {
+    console.warn('Error saving OPD queue item to Supabase:', err);
+  }
+  return list;
 };
 
 // --- Patients Store ---
