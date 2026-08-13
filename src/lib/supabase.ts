@@ -269,4 +269,239 @@ CREATE POLICY "Allow public select bills" ON public.bills FOR SELECT USING (true
 CREATE POLICY "Allow public insert bills" ON public.bills FOR INSERT WITH CHECK (true);
 CREATE POLICY "Allow public update bills" ON public.bills FOR UPDATE USING (true);
 CREATE POLICY "Allow public delete bills" ON public.bills FOR DELETE USING (true);
+
+-- 7. Pharmacy Sales Table
+CREATE TABLE IF NOT EXISTS public.pharmacy_sales (
+    id TEXT PRIMARY KEY,
+    bill_no TEXT,
+    patient_name TEXT,
+    patient_id TEXT,
+    doctor TEXT,
+    prescription_id TEXT,
+    sale_type TEXT DEFAULT 'Retail',
+    date TEXT,
+    time TEXT,
+    items_count NUMERIC DEFAULT 0,
+    subtotal NUMERIC DEFAULT 0,
+    discount NUMERIC DEFAULT 0,
+    total_amount NUMERIC DEFAULT 0,
+    payment_mode TEXT DEFAULT 'Cash',
+    status TEXT DEFAULT 'Completed',
+    cart_items JSONB DEFAULT '[]'::jsonb,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.pharmacy_sales ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select pharmacy_sales" ON public.pharmacy_sales FOR SELECT USING (true);
+CREATE POLICY "Allow public insert pharmacy_sales" ON public.pharmacy_sales FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update pharmacy_sales" ON public.pharmacy_sales FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete pharmacy_sales" ON public.pharmacy_sales FOR DELETE USING (true);
+
+-- 8. Pharmacy Inventory Table
+CREATE TABLE IF NOT EXISTS public.pharmacy_inventory (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    salt TEXT,
+    batch TEXT,
+    expiry TEXT,
+    selling_unit TEXT DEFAULT 'Strip',
+    loose_unit TEXT DEFAULT 'Tablet',
+    packing_ratio NUMERIC DEFAULT 10,
+    calculated_qty NUMERIC DEFAULT 0,
+    price_per_strip NUMERIC DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.pharmacy_inventory ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select pharmacy_inventory" ON public.pharmacy_inventory FOR SELECT USING (true);
+CREATE POLICY "Allow public insert pharmacy_inventory" ON public.pharmacy_inventory FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update pharmacy_inventory" ON public.pharmacy_inventory FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete pharmacy_inventory" ON public.pharmacy_inventory FOR DELETE USING (true);
+
+-- 9. Optical Inventory & Glass Orders
+CREATE TABLE IF NOT EXISTS public.optical_inventory (
+    id TEXT PRIMARY KEY,
+    category TEXT,
+    name TEXT NOT NULL,
+    code TEXT,
+    qty NUMERIC DEFAULT 0,
+    price NUMERIC DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.optical_inventory ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select optical_inventory" ON public.optical_inventory FOR SELECT USING (true);
+CREATE POLICY "Allow public insert optical_inventory" ON public.optical_inventory FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.lab_glass_orders (
+    id TEXT PRIMARY KEY,
+    patient_name TEXT NOT NULL,
+    patient_id TEXT,
+    prescription_note TEXT,
+    status TEXT DEFAULT 'Pending Lab',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.lab_glass_orders ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select lab_glass_orders" ON public.lab_glass_orders FOR SELECT USING (true);
+CREATE POLICY "Allow public insert lab_glass_orders" ON public.lab_glass_orders FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update lab_glass_orders" ON public.lab_glass_orders FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete lab_glass_orders" ON public.lab_glass_orders FOR DELETE USING (true);
+
+-- 10. OT Bookings, Checklists & Surgical Records
+CREATE TABLE IF NOT EXISTS public.ot_bookings (
+    id TEXT PRIMARY KEY,
+    patient_name TEXT NOT NULL,
+    patient_id TEXT,
+    surgery_type TEXT,
+    surgeon TEXT,
+    anesthetist TEXT,
+    scrub_nurse TEXT,
+    ot_room TEXT,
+    start_time TEXT,
+    expected_duration TEXT,
+    surgery_notes TEXT,
+    status TEXT DEFAULT 'Scheduled',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.ot_bookings ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select ot_bookings" ON public.ot_bookings FOR SELECT USING (true);
+CREATE POLICY "Allow public insert ot_bookings" ON public.ot_bookings FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update ot_bookings" ON public.ot_bookings FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete ot_bookings" ON public.ot_bookings FOR DELETE USING (true);
+
+CREATE TABLE IF NOT EXISTS public.ot_checklists (
+    id TEXT PRIMARY KEY,
+    ot_booking_id TEXT,
+    patient_id TEXT,
+    patient_identity_verified BOOLEAN DEFAULT true,
+    consent_form_signed BOOLEAN DEFAULT true,
+    operative_site_marked BOOLEAN DEFAULT true,
+    allergies_noted BOOLEAN DEFAULT true,
+    blood_reports_verified BOOLEAN DEFAULT true,
+    npo_status_confirmed BOOLEAN DEFAULT true,
+    vital_signs_stable BOOLEAN DEFAULT true,
+    pre_medication_given BOOLEAN DEFAULT true,
+    status TEXT DEFAULT 'Ready for Surgery',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.ot_checklists ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select ot_checklists" ON public.ot_checklists FOR SELECT USING (true);
+CREATE POLICY "Allow public insert ot_checklists" ON public.ot_checklists FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.surgical_records (
+    id TEXT PRIMARY KEY,
+    ot_booking_id TEXT,
+    patient_id TEXT,
+    eye_operated TEXT DEFAULT 'Right',
+    lens_serial_no TEXT,
+    iol_power TEXT,
+    instruments_used TEXT,
+    complications TEXT DEFAULT 'None',
+    outcome TEXT DEFAULT 'Successful',
+    detailed_surgery_notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.surgical_records ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select surgical_records" ON public.surgical_records FOR SELECT USING (true);
+CREATE POLICY "Allow public insert surgical_records" ON public.surgical_records FOR INSERT WITH CHECK (true);
+
+-- 11. Discharge Summaries & OPD Diagnoses
+CREATE TABLE IF NOT EXISTS public.discharge_summaries (
+    id TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    patient_name TEXT,
+    discharge_type TEXT DEFAULT 'Routine / Improved',
+    follow_up_date TEXT,
+    medication_on_discharge TEXT,
+    financial_clearance_status TEXT DEFAULT 'Financial Clearance Done',
+    status TEXT DEFAULT 'Discharged',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.discharge_summaries ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select discharge_summaries" ON public.discharge_summaries FOR SELECT USING (true);
+CREATE POLICY "Allow public insert discharge_summaries" ON public.discharge_summaries FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.opd_diagnoses (
+    id TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    patient_name TEXT,
+    doctor TEXT,
+    diagnosis_notes TEXT,
+    icd10_codes TEXT,
+    prescription JSONB DEFAULT '[]'::jsonb,
+    status TEXT DEFAULT 'Finalized',
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.opd_diagnoses ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select opd_diagnoses" ON public.opd_diagnoses FOR SELECT USING (true);
+CREATE POLICY "Allow public insert opd_diagnoses" ON public.opd_diagnoses FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.clinical_exams (
+    id TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    patient_name TEXT,
+    right_eye_distant TEXT DEFAULT '6/6',
+    right_eye_near TEXT DEFAULT 'N6',
+    left_eye_distant TEXT DEFAULT '6/6',
+    left_eye_near TEXT DEFAULT 'N6',
+    anterior_segment_notes TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.clinical_exams ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select clinical_exams" ON public.clinical_exams FOR SELECT USING (true);
+CREATE POLICY "Allow public insert clinical_exams" ON public.clinical_exams FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.purchase_entries (
+    id TEXT PRIMARY KEY,
+    vendor TEXT,
+    invoice_no TEXT,
+    invoice_date TEXT,
+    gst_type TEXT DEFAULT 'Local (SGST+CGST)',
+    items JSONB DEFAULT '[]'::jsonb,
+    taxable_amt NUMERIC DEFAULT 0,
+    gst_amt NUMERIC DEFAULT 0,
+    net_total NUMERIC DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.purchase_entries ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select purchase_entries" ON public.purchase_entries FOR SELECT USING (true);
+CREATE POLICY "Allow public insert purchase_entries" ON public.purchase_entries FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.medicine_master (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    category TEXT,
+    hsn_code TEXT DEFAULT '3004',
+    salt_name TEXT,
+    box_size TEXT,
+    unit TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.medicine_master ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select medicine_master" ON public.medicine_master FOR SELECT USING (true);
+CREATE POLICY "Allow public insert medicine_master" ON public.medicine_master FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.eye_tests_master (
+    id TEXT PRIMARY KEY,
+    test_name TEXT NOT NULL,
+    short_name TEXT,
+    category TEXT,
+    standard_charges NUMERIC DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.eye_tests_master ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select eye_tests_master" ON public.eye_tests_master FOR SELECT USING (true);
+CREATE POLICY "Allow public insert eye_tests_master" ON public.eye_tests_master FOR INSERT WITH CHECK (true);
+
+CREATE TABLE IF NOT EXISTS public.opd_queue (
+    id TEXT PRIMARY KEY,
+    patient_id TEXT NOT NULL,
+    patient_name TEXT NOT NULL,
+    doctor TEXT,
+    token_no TEXT,
+    queue_status TEXT DEFAULT 'Waiting',
+    wait_time TEXT DEFAULT '~15 Mins',
+    date TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.opd_queue ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select opd_queue" ON public.opd_queue FOR SELECT USING (true);
+CREATE POLICY "Allow public insert opd_queue" ON public.opd_queue FOR INSERT WITH CHECK (true);
 `;
