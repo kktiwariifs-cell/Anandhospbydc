@@ -56,9 +56,15 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
     }
   }, [doctors, resolvedInitialDoctor]);
 
-  const matchedDoctorObj = doctors.find(
-    (d: any) => d.name?.toLowerCase() === selectedDoctorName?.toLowerCase()
-  );
+  const normalizeDocName = (name?: string) =>
+    (name || '').trim().toLowerCase().replace(/^dr\.?\s*/i, '');
+
+  const matchedDoctorObj =
+    doctors.find((d: any) => d.name?.trim().toLowerCase() === selectedDoctorName?.trim().toLowerCase()) ||
+    doctors.find((d: any) => normalizeDocName(d.name) && normalizeDocName(d.name) === normalizeDocName(selectedDoctorName));
+
+  const doctorDegree = (matchedDoctorObj?.qualification || '').trim();
+  const doctorSpec = (matchedDoctorObj?.spec || '').trim();
 
   // Vitals state — strictly uses stored vitals or blank (never auto-generates fake numbers)
   const [vitals, setVitals] = useState({
@@ -133,7 +139,7 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
             >
               {doctors.map((d: any) => (
                 <option key={d.id} value={d.name}>
-                  {d.name} {d.spec ? `(${d.spec})` : ''}
+                  {d.name}{d.qualification ? ` — ${d.qualification}` : ''}{d.spec ? ` (${d.spec})` : ''}
                 </option>
               ))}
               {selectedDoctorName && !doctors.some(d => d.name === selectedDoctorName) && (
@@ -233,6 +239,12 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
               <div className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Consulting Doctor</p>
                 <p className="text-sm font-black text-slate-800 uppercase">{selectedDoctorName || '________________'}</p>
+                {doctorDegree && (
+                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">{doctorDegree}</p>
+                )}
+                {doctorSpec && (
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">{doctorSpec}</p>
+                )}
               </div>
             </div>
 
@@ -306,10 +318,15 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                 <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">Validity: 15 Days from date of issue</p>
               </div>
               <div className="text-center w-64 border-t-2 border-slate-900 pt-2">
-                <p className="text-xs font-black text-slate-800 mb-1 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
-                  {matchedDoctorObj?.qualification || matchedDoctorObj?.spec || 'Ophthalmology'}
-                </p>
+                <p className="text-xs font-black text-slate-800 mb-0.5 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
+                {doctorDegree && (
+                  <p className="text-[11px] font-bold text-slate-700 leading-snug">{doctorDegree}</p>
+                )}
+                {(doctorSpec || !doctorDegree) && (
+                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest mt-0.5 leading-none">
+                    {doctorSpec || 'Ophthalmology'}
+                  </p>
+                )}
                 <p className="text-[10px] font-medium text-slate-300 mt-1 uppercase tracking-widest">Digital Signature</p>
               </div>
             </div>
