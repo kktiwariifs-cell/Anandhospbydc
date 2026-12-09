@@ -1,9 +1,115 @@
+import { useState, useEffect } from 'react';
 import { motion } from 'motion/react';
 import { ICONS } from '../constants';
-import { getHospitalSettings } from '../lib/store';
+import { getHospitalSettings, getDoctors, getPatients, getAppointments, savePatient } from '../lib/store';
+import { Trash2, Edit2, Check } from 'lucide-react';
 
 export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClose: () => void }) {
   const settings = getHospitalSettings();
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
+  const [patientsList, setPatientsList] = useState<any[]>(() => getPatients());
+  const [appointments, setAppointments] = useState<any[]>(() => getAppointments());
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setDoctors(getDoctors());
+      setPatientsList(getPatients());
+      setAppointments(getAppointments());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  // Look up freshest patient record if registered in store
+  const matchedStorePatient = patientsList.find(
+    (p: any) =>
+      (patient?.id !== undefined && patient?.id !== null && p.id?.toString() === patient.id?.toString()) ||
+      (patient?.customId && p.customId === patient.customId)
+  );
+  const livePatient = matchedStorePatient ? { ...patient, ...matchedStorePatient } : patient;
+
+  // Resolve patient mobile cleanly
+  const rawMobile = livePatient?.mobile || livePatient?.phone || patient?.mobile || patient?.phone || '';
+  const patientMobile = rawMobile && rawMobile !== 'N/A' ? rawMobile : 'N/A';
+
+  // Resolve initial consulting doctor from patient record -> recent appointment -> first doctor in master
+  const matchingApt = appointments.find(
+    (a: any) =>
+      (livePatient?.id && a.patientId?.toString() === livePatient.id?.toString()) ||
+      (livePatient?.name && (a.patient || a.patientName)?.toLowerCase() === livePatient.name?.toLowerCase())
+  );
+  const resolvedInitialDoctor =
+    livePatient?.doctor ||
+    patient?.doctor ||
+    matchingApt?.doctor ||
+    doctors[0]?.name ||
+    '';
+
+  const [selectedDoctorName, setSelectedDoctorName] = useState<string>(resolvedInitialDoctor);
+
+  // Sync selectedDoctorName when doctors list updates or patient changes if current value isn't explicitly customized
+  useEffect(() => {
+    if (!selectedDoctorName && resolvedInitialDoctor) {
+      setSelectedDoctorName(resolvedInitialDoctor);
+    } else if (doctors.length > 0 && selectedDoctorName && !doctors.some(d => d.name === selectedDoctorName) && !livePatient?.doctor && !patient?.doctor) {
+      setSelectedDoctorName(doctors[0].name);
+    }
+  }, [doctors, resolvedInitialDoctor]);
+
+  const matchedDoctorObj = doctors.find(
+    (d: any) => d.name?.toLowerCase() === selectedDoctorName?.toLowerCase()
+  );
+
+  // Vitals state — strictly uses stored vitals or blank (never auto-generates fake numbers)
+  const [vitals, setVitals] = useState({
+    bp: livePatient?.vitals?.bp || '',
+    pulse: livePatient?.vitals?.pulse || '',
+    weight: livePatient?.vitals?.weight || '',
+    temp: livePatient?.vitals?.temp || '',
+    spo2: livePatient?.vitals?.spo2 || '',
+  });
+  const [isEditingVitals, setIsEditingVitals] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState('');
+
+  const handleClearVitals = async () => {
+    const emptyVitals = { bp: '', pulse: '', weight: '', temp: '', spo2: '' };
+    setVitals(emptyVitals);
+    setIsEditingVitals(false);
+    if (matchedStorePatient) {
+      await savePatient({
+        ...matchedStorePatient,
+        doctor: selectedDoctorName,
+        vitals: null,
+      });
+      setSaveFeedback('Vitals deleted');
+      setTimeout(() => setSaveFeedback(''), 2500);
+    }
+  };
+
+  const handleSaveVitalsAndDoctor = async () => {
+    setIsEditingVitals(false);
+    if (matchedStorePatient) {
+      const hasAnyVital = Object.values(vitals).some(v => String(v || '').trim() !== '');
+      await savePatient({
+        ...matchedStorePatient,
+        doctor: selectedDoctorName,
+        vitals: hasAnyVital ? vitals : null,
+      });
+      setSaveFeedback('Saved to patient record');
+      setTimeout(() => setSaveFeedback(''), 2500);
+    }
+  };
+
+  const handleDoctorChange = async (newDocName: string) => {
+    setSelectedDoctorName(newDocName);
+    if (matchedStorePatient) {
+      await savePatient({
+        ...matchedStorePatient,
+        doctor: newDocName,
+      });
+    }
+  };
+
   return (
     <motion.div 
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
@@ -13,12 +119,66 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
         initial={{ scale: 0.95, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 20 }}
         className="bg-white rounded-3xl w-full max-w-4xl shadow-2xl overflow-hidden flex flex-col max-h-[95vh] print:shadow-none print:rounded-none print:max-h-none print:h-auto"
       >
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/50 print:hidden">
+        <div className="p-4 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3 bg-slate-50/50 print:hidden">
           <h3 className="font-bold text-slate-800 flex items-center gap-2">
             <ICONS.Reports className="text-brand-primary" size={18} />
             Prescription Template Preview
           </h3>
-          <div className="flex gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedDoctorName}
+              onChange={(e) => handleDoctorChange(e.target.value)}
+              className="px-3 py-1.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:border-brand-primary"
+              title="Select Consulting Doctor"
+            >
+              {doctors.map((d: any) => (
+                <option key={d.id} value={d.name}>
+                  {d.name} {d.spec ? `(${d.spec})` : ''}
+                </option>
+              ))}
+              {selectedDoctorName && !doctors.some(d => d.name === selectedDoctorName) && (
+                <option value={selectedDoctorName}>{selectedDoctorName}</option>
+              )}
+              {doctors.length === 0 && !selectedDoctorName && (
+                <option value="">No Doctors Configured</option>
+              )}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => {
+                if (isEditingVitals) {
+                  handleSaveVitalsAndDoctor();
+                } else {
+                  setIsEditingVitals(true);
+                }
+              }}
+              className={`px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition-all ${
+                isEditingVitals
+                  ? 'bg-emerald-600 text-white border-emerald-600 shadow-sm'
+                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+              }`}
+            >
+              {isEditingVitals ? <Check size={14} /> : <Edit2 size={14} />}
+              {isEditingVitals ? 'Save Vitals' : 'Edit Vitals'}
+            </button>
+
+            <button
+              type="button"
+              onClick={handleClearVitals}
+              className="px-3 py-2 bg-rose-50 text-rose-600 border border-rose-200 hover:bg-rose-100 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-all"
+              title="Clear / Delete all vitals from prescription"
+            >
+              <Trash2 size={14} />
+              Clear Vitals
+            </button>
+
+            {saveFeedback && (
+              <span className="text-[11px] font-bold text-emerald-600 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
+                {saveFeedback}
+              </span>
+            )}
+
             <button 
               onClick={() => window.print()}
               className="px-4 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 flex items-center gap-2"
@@ -59,21 +219,21 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
             <div className="grid grid-cols-4 border-b-2 border-slate-900 bg-slate-50">
               <div className="p-4 border-r-2 border-slate-900">
                 <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Patient Name</p>
-                <p className="text-sm font-black text-slate-800 uppercase">{patient?.name || '________________'}</p>
+                <p className="text-sm font-black text-slate-800 uppercase">{livePatient?.name || '________________'}</p>
               </div>
               <div className="p-4 border-r-2 border-slate-900">
                 <p className="text-[10px] font-black text-slate-400 uppercase mb-1">ID / Age / Gender</p>
                 <p className="text-sm font-black text-slate-800">
-                  #PAT-00{patient?.id || '____'} | {patient?.age || '__'}Y | {patient?.gender || '____'}
+                  #PAT-00{livePatient?.id || '____'} | {livePatient?.age || '__'}Y | {livePatient?.gender || '____'}
                 </p>
               </div>
               <div className="p-4 border-r-2 border-slate-900">
                 <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Contact</p>
-                <p className="text-sm font-black text-slate-800">+91 91234 56789</p>
+                <p className="text-sm font-black text-slate-800">{patientMobile}</p>
               </div>
               <div className="p-4">
                 <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Consulting Doctor</p>
-                <p className="text-sm font-black text-slate-800 uppercase">Dr. Avinash Sharma</p>
+                <p className="text-sm font-black text-slate-800 uppercase">{selectedDoctorName || '________________'}</p>
               </div>
             </div>
 
@@ -85,26 +245,42 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                   Vital Signs
                 </h4>
                 <div className="space-y-6">
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">B.P. (mmHg)</p>
-                    <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">{patient?.vitals?.bp || '___ / ___'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Pulse (/min)</p>
-                    <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">{patient?.vitals?.pulse || '___'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Weight (Kg)</p>
-                    <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">{patient?.vitals?.weight || '___'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">Temp (°F)</p>
-                    <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">{patient?.vitals?.temp || '___'}</p>
-                  </div>
-                  <div>
-                    <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">SpO2 (%)</p>
-                    <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">{patient?.vitals?.spo2 || '___'}</p>
-                  </div>
+                  {[
+                    { key: 'bp', label: 'B.P. (mmHg)', placeholder: '120/80', emptyLine: '___ / ___' },
+                    { key: 'pulse', label: 'Pulse (/min)', placeholder: '72', emptyLine: '___' },
+                    { key: 'weight', label: 'Weight (Kg)', placeholder: '65kg', emptyLine: '___' },
+                    { key: 'temp', label: 'Temp (°F)', placeholder: '98.6F', emptyLine: '___' },
+                    { key: 'spo2', label: 'SpO2 (%)', placeholder: '98%', emptyLine: '___' },
+                  ].map((field) => (
+                    <div key={field.key}>
+                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest">{field.label}</p>
+                      {isEditingVitals ? (
+                        <div className="flex items-center gap-1 mt-1 print:hidden">
+                          <input
+                            type="text"
+                            value={(vitals as any)[field.key]}
+                            onChange={(e) => setVitals({ ...vitals, [field.key]: e.target.value })}
+                            placeholder={field.placeholder}
+                            className="w-full bg-white border border-slate-300 rounded-lg px-2 py-1 text-sm font-black text-slate-800 outline-none focus:border-brand-primary"
+                          />
+                          {(vitals as any)[field.key] && (
+                            <button
+                              type="button"
+                              onClick={() => setVitals({ ...vitals, [field.key]: '' })}
+                              className="p-1 text-slate-400 hover:text-rose-500"
+                              title={`Clear ${field.label}`}
+                            >
+                              <Trash2 size={12} />
+                            </button>
+                          )}
+                        </div>
+                      ) : (
+                        <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">
+                          {(vitals as any)[field.key]?.trim() || field.emptyLine}
+                        </p>
+                      )}
+                    </div>
+                  ))}
                 </div>
               </div>
 
@@ -131,8 +307,10 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                 <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">Validity: 15 Days from date of issue</p>
               </div>
               <div className="text-center w-64 border-t-2 border-slate-900 pt-2">
-                <p className="text-xs font-black text-slate-800 mb-1">Dr. Avinash Sharma</p>
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">MBBS, MS (Ophthalmology)</p>
+                <p className="text-xs font-black text-slate-800 mb-1 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
+                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest leading-none">
+                  {matchedDoctorObj?.qualification || matchedDoctorObj?.spec || 'Ophthalmology'}
+                </p>
                 <p className="text-[10px] font-medium text-slate-300 mt-1 uppercase tracking-widest">Digital Signature</p>
               </div>
             </div>
@@ -142,3 +320,4 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
     </motion.div>
   );
 }
+

@@ -3,7 +3,7 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ICONS } from '../constants';
 import { PrescriptionTemplate } from '../components/PrescriptionTemplate';
-import { getPatients, savePatient, deletePatient, downloadCSV, undoLastPatientImport, resetPatients } from '../lib/store';
+import { getPatients, savePatient, deletePatient, downloadCSV, undoLastPatientImport, resetPatients, getDoctors } from '../lib/store';
 import { parseImportFile, downloadExcel, downloadExcelTemplate, normalizePatientRecord } from '../lib/importUtils';
 import { Trash2, Edit, Download, Upload, FileSpreadsheet, FileText, CheckCircle, AlertCircle, RotateCcw } from 'lucide-react';
 
@@ -67,14 +67,49 @@ function PatientHistory() {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [patients, setPatients] = useState<any[]>(() => getPatients());
+  const [editingVitals, setEditingVitals] = useState(false);
+  const [vitalsDraft, setVitalsDraft] = useState({ bp: '', pulse: '', weight: '', temp: '', spo2: '' });
 
   useEffect(() => {
     const handleStorage = () => {
-      setPatients(getPatients());
+      const latest = getPatients();
+      setPatients(latest);
+      setSelectedPatient((prev: any) => prev ? latest.find((p: any) => p.id === prev.id) || prev : null);
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
+
+  const startEditVitals = () => {
+    setVitalsDraft({
+      bp: selectedPatient?.vitals?.bp || '',
+      pulse: selectedPatient?.vitals?.pulse || '',
+      weight: selectedPatient?.vitals?.weight || '',
+      temp: selectedPatient?.vitals?.temp || '',
+      spo2: selectedPatient?.vitals?.spo2 || '',
+    });
+    setEditingVitals(true);
+  };
+
+  const handleSaveHistoryVitals = async () => {
+    if (!selectedPatient) return;
+    const hasAny = Object.values(vitalsDraft).some(v => String(v || '').trim() !== '');
+    const updated = { ...selectedPatient, vitals: hasAny ? vitalsDraft : null };
+    await savePatient(updated);
+    setSelectedPatient(updated);
+    setPatients(getPatients());
+    setEditingVitals(false);
+  };
+
+  const handleDeleteHistoryVitals = async () => {
+    if (!selectedPatient) return;
+    if (!confirm('Delete all recorded vitals for this patient?')) return;
+    const updated = { ...selectedPatient, vitals: null };
+    await savePatient(updated);
+    setSelectedPatient(updated);
+    setPatients(getPatients());
+    setEditingVitals(false);
+  };
   
   const filteredPatients = patients.filter(p => 
     p.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
@@ -152,13 +187,71 @@ function PatientHistory() {
                   </div>
                 </div>
 
-                <div className="grid grid-cols-4 gap-4 mb-10 text-center">
-                  {Object.entries(selectedPatient.vitals || { bp: '120/80', pulse: '72', weight: '65kg', temp: '98.6F' }).map(([key, val]: [string, any]) => (
-                    <div key={key} className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
-                      <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">{key}</p>
-                      <p className="text-sm font-black text-slate-800 tabular-nums">{val}</p>
+                <div className="mb-10">
+                  <div className="flex items-center justify-between mb-3">
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-widest">Vital Signs</h4>
+                    <div className="flex items-center gap-2">
+                      {editingVitals ? (
+                        <>
+                          <button
+                            onClick={() => setEditingVitals(false)}
+                            className="px-3 py-1 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold"
+                          >
+                            Cancel
+                          </button>
+                          <button
+                            onClick={handleSaveHistoryVitals}
+                            className="px-3 py-1 bg-emerald-600 text-white rounded-lg text-[10px] font-bold"
+                          >
+                            Save Vitals
+                          </button>
+                        </>
+                      ) : (
+                        <>
+                          <button
+                            onClick={startEditVitals}
+                            className="px-3 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-bold hover:bg-amber-100"
+                          >
+                            Edit Vitals
+                          </button>
+                          {selectedPatient.vitals && Object.values(selectedPatient.vitals).some((v: any) => v) && (
+                            <button
+                              onClick={handleDeleteHistoryVitals}
+                              className="px-3 py-1 bg-rose-50 text-rose-600 border border-rose-200 rounded-lg text-[10px] font-bold hover:bg-rose-100"
+                            >
+                              Delete Vitals
+                            </button>
+                          )}
+                        </>
+                      )}
                     </div>
-                  ))}
+                  </div>
+                  <div className="grid grid-cols-5 gap-3 text-center">
+                    {[
+                      { key: 'bp', label: 'BP (mmHg)' },
+                      { key: 'pulse', label: 'Pulse (/min)' },
+                      { key: 'weight', label: 'Weight' },
+                      { key: 'temp', label: 'Temp (°F)' },
+                      { key: 'spo2', label: 'SpO2' },
+                    ].map(({ key, label }) => (
+                      <div key={key} className="p-3 bg-slate-50 rounded-2xl border border-slate-100">
+                        <p className="text-[9px] font-black text-slate-400 uppercase tracking-tighter mb-1">{label}</p>
+                        {editingVitals ? (
+                          <input
+                            type="text"
+                            value={(vitalsDraft as any)[key]}
+                            onChange={(e) => setVitalsDraft({ ...vitalsDraft, [key]: e.target.value })}
+                            placeholder="—"
+                            className="w-full text-center bg-white border border-slate-200 rounded-lg py-1 px-1 text-xs font-black text-slate-800 outline-none focus:border-brand-primary"
+                          />
+                        ) : (
+                          <p className="text-sm font-black text-slate-800 tabular-nums">
+                            {selectedPatient.vitals?.[key] || '—'}
+                          </p>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="space-y-6">
@@ -500,20 +593,29 @@ function PatientList({ onPrint }: { onPrint: (patient: any) => void }) {
 }
 
 function EditPatientModal({ patient, onClose, onSave }: { patient: any; onClose: () => void; onSave: (updated: any) => void }) {
+  const [doctors] = useState<any[]>(() => getDoctors());
   const [name, setName] = useState(patient.name);
   const [gender, setGender] = useState(patient.gender || 'Male');
   const [age, setAge] = useState(patient.age || '');
-  const [treatment, setTreatment] = useState(patient.treatment || 'Cataract Surgery');
-  const [mobile, setMobile] = useState(patient.mobile || '');
+  const [treatment, setTreatment] = useState(patient.treatment || 'OPD Consultation');
+  const [mobile, setMobile] = useState(patient.mobile && patient.mobile !== 'N/A' ? patient.mobile : '');
   const [fatherName, setFatherName] = useState(patient.fatherName || '');
+  const [doctor, setDoctor] = useState(patient.doctor || doctors[0]?.name || '');
+  const [vitals, setVitals] = useState({
+    bp: patient.vitals?.bp || '',
+    pulse: patient.vitals?.pulse || '',
+    weight: patient.vitals?.weight || '',
+    temp: patient.vitals?.temp || '',
+    spo2: patient.vitals?.spo2 || '',
+  });
 
   return (
-    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div className="fixed inset-0 bg-slate-950/40 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto">
       <motion.div 
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white rounded-3xl w-full max-w-lg p-8 shadow-2xl border border-slate-100"
+        className="bg-white rounded-3xl w-full max-w-lg p-8 shadow-2xl border border-slate-100 my-8"
       >
         <div className="flex justify-between items-center mb-6">
           <h3 className="font-bold text-slate-800 text-lg">Modify Patient Profile ({`#PAT-00${patient.id}`})</h3>
@@ -548,11 +650,55 @@ function EditPatientModal({ patient, onClose, onSave }: { patient: any; onClose:
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Contact No.</label>
-              <input value={mobile} onChange={e => setMobile(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 text-sm outline-none border focus:border-brand-primary" />
+              <input value={mobile} onChange={e => setMobile(e.target.value)} placeholder="+91 00000 00000" className="w-full bg-slate-50 rounded-xl p-3 text-sm outline-none border focus:border-brand-primary" />
             </div>
             <div>
               <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Treatment</label>
               <input value={treatment} onChange={e => setTreatment(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 text-sm outline-none border focus:border-brand-primary" />
+            </div>
+          </div>
+          <div>
+            <label className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1 block">Consulting Doctor</label>
+            <select value={doctor} onChange={e => setDoctor(e.target.value)} className="w-full bg-slate-50 rounded-xl p-3 text-sm outline-none border focus:border-brand-primary">
+              <option value="">-- Select Doctor --</option>
+              {doctors.map((d: any) => (
+                <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+              ))}
+              {doctor && !doctors.some(d => d.name === doctor) && (
+                <option value={doctor}>{doctor}</option>
+              )}
+            </select>
+          </div>
+          <div className="pt-2 border-t border-slate-100">
+            <div className="flex items-center justify-between mb-2">
+              <label className="text-xs font-bold text-slate-400 uppercase tracking-wider">Vital Signs (Edit / Clear)</label>
+              <button
+                type="button"
+                onClick={() => setVitals({ bp: '', pulse: '', weight: '', temp: '', spo2: '' })}
+                className="text-[10px] font-bold text-rose-600 hover:underline flex items-center gap-1"
+              >
+                <Trash2 size={11} />
+                Delete All Vitals
+              </button>
+            </div>
+            <div className="grid grid-cols-5 gap-2">
+              {[
+                { key: 'bp', label: 'BP', placeholder: '120/80' },
+                { key: 'pulse', label: 'Pulse', placeholder: '72' },
+                { key: 'weight', label: 'Wt', placeholder: '65kg' },
+                { key: 'temp', label: 'Temp', placeholder: '98.6F' },
+                { key: 'spo2', label: 'SpO2', placeholder: '98%' },
+              ].map((v) => (
+                <div key={v.key}>
+                  <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">{v.label}</span>
+                  <input
+                    value={(vitals as any)[v.key]}
+                    onChange={(e) => setVitals({ ...vitals, [v.key]: e.target.value })}
+                    placeholder={v.placeholder}
+                    className="w-full bg-slate-50 rounded-lg p-2 text-xs outline-none border focus:border-brand-primary"
+                  />
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -561,14 +707,17 @@ function EditPatientModal({ patient, onClose, onSave }: { patient: any; onClose:
           <button onClick={onClose} className="flex-1 py-3 bg-slate-50 hover:bg-slate-100 rounded-xl font-bold text-xs text-slate-600">Cancel</button>
           <button 
             onClick={() => {
+              const hasAnyVital = Object.values(vitals).some(v => String(v || '').trim() !== '');
               onSave({
                 ...patient,
                 name,
                 gender,
                 age,
                 treatment,
-                mobile,
+                mobile: mobile.trim() || 'N/A',
                 fatherName,
+                doctor,
+                vitals: hasAnyVital ? vitals : null,
               });
             }}
             className="flex-1 py-3 bg-brand-primary text-white rounded-xl font-bold text-xs"
@@ -583,11 +732,18 @@ function EditPatientModal({ patient, onClose, onSave }: { patient: any; onClose:
 
 function RegisterPatient() {
   const navigate = useNavigate();
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
   const [successMsg, setSuccessMsg] = useState('');
   const [gender, setGender] = useState('Male');
   const [relation, setRelation] = useState('Son of');
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+
+  useEffect(() => {
+    const handleStorage = () => setDoctors(getDoctors());
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -601,7 +757,15 @@ function RegisterPatient() {
     emergencyContact: '',
     emergencyPhone: '',
     history: '',
-    treatment: 'OPD Consultation'
+    treatment: 'OPD Consultation',
+    doctor: doctors[0]?.name || '',
+    vitals: {
+      bp: '',
+      pulse: '',
+      weight: '',
+      temp: '',
+      spo2: ''
+    }
   });
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -633,23 +797,20 @@ function RegisterPatient() {
       ? Math.max(...currentPatients.map((p: any) => Number(p.id) || 0)) + 1 
       : 1;
 
+    const hasAnyVital = Object.values(formData.vitals).some(v => String(v || '').trim() !== '');
+
     const newPatient = {
       id: nextId,
       name: formData.name,
       fatherName: `${relation} ${formData.relativeName || 'N/A'}`,
-      mobile: formData.mobile || 'N/A',
+      mobile: formData.mobile.trim() || 'N/A',
       treatment: formData.treatment || 'OPD Consultation',
+      doctor: formData.doctor || doctors[0]?.name || '',
       date: new Date().toLocaleDateString('en-IN'),
       age: Number(formData.age) || 30,
       gender: gender,
       avatar: photoPreview || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(formData.name)}`,
-      vitals: { 
-        bp: '120/80', 
-        pulse: '74', 
-        weight: '62kg', 
-        temp: '98.4F', 
-        spo2: '98%' 
-      },
+      vitals: hasAnyVital ? formData.vitals : null,
       address: formData.address,
       aadhar: formData.aadhar,
       history: formData.history,
@@ -814,19 +975,71 @@ function RegisterPatient() {
           </div>
           
           <div className="space-y-5">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Treatment / Dept</label>
+                <select 
+                  value={formData.treatment}
+                  onChange={e => setFormData({ ...formData, treatment: e.target.value })}
+                  className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-primary/20 transition-all outline-none font-bold text-slate-700"
+                >
+                  <option>OPD Consultation</option>
+                  <option>Cataract Surgery</option>
+                  <option>Glaucoma Screening</option>
+                  <option>Refraction Vision Test</option>
+                  <option>Retinal Detachment</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Consulting Doctor</label>
+                <select 
+                  value={formData.doctor}
+                  onChange={e => setFormData({ ...formData, doctor: e.target.value })}
+                  className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-primary/20 transition-all outline-none font-bold text-slate-700"
+                >
+                  <option value="">-- Select Doctor --</option>
+                  {doctors.map((d: any) => (
+                    <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-500 uppercase mb-2">Treatment / Dept</label>
-              <select 
-                value={formData.treatment}
-                onChange={e => setFormData({ ...formData, treatment: e.target.value })}
-                className="w-full bg-slate-50 border-none rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-primary/20 transition-all outline-none font-bold text-slate-700"
-              >
-                <option>OPD Consultation</option>
-                <option>Cataract Surgery</option>
-                <option>Glaucoma Screening</option>
-                <option>Refraction Vision Test</option>
-                <option>Retinal Detachment</option>
-              </select>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-xs font-bold text-slate-500 uppercase">Initial Vital Signs (Optional)</label>
+                {Object.values(formData.vitals).some(v => v) && (
+                  <button
+                    type="button"
+                    onClick={() => setFormData({ ...formData, vitals: { bp: '', pulse: '', weight: '', temp: '', spo2: '' } })}
+                    className="text-[10px] font-bold text-rose-500 hover:underline"
+                  >
+                    Clear Vitals
+                  </button>
+                )}
+              </div>
+              <div className="grid grid-cols-5 gap-2">
+                {[
+                  { key: 'bp', label: 'BP', placeholder: '120/80' },
+                  { key: 'pulse', label: 'Pulse', placeholder: '72' },
+                  { key: 'weight', label: 'Weight', placeholder: '65kg' },
+                  { key: 'temp', label: 'Temp', placeholder: '98.6F' },
+                  { key: 'spo2', label: 'SpO2', placeholder: '98%' },
+                ].map((v) => (
+                  <div key={v.key}>
+                    <span className="text-[9px] font-bold text-slate-400 uppercase block mb-1">{v.label}</span>
+                    <input
+                      value={(formData.vitals as any)[v.key]}
+                      onChange={e => setFormData({
+                        ...formData,
+                        vitals: { ...formData.vitals, [v.key]: e.target.value }
+                      })}
+                      placeholder={v.placeholder}
+                      className="w-full bg-slate-50 border border-slate-100 rounded-xl p-2 text-xs outline-none focus:bg-white focus:border-brand-primary"
+                    />
+                  </div>
+                ))}
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-4">

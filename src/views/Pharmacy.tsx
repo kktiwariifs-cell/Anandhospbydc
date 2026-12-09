@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
-import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings } from '../lib/store';
+import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings, getDoctors } from '../lib/store';
 
 export default function Pharmacy() {
   const navigate = useNavigate();
@@ -852,9 +852,10 @@ function PharmacyBilling() {
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
 
   // Billing Category Segment
+  const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
   const [billingMode, setBillingMode] = useState<'retail' | 'hospital'>('retail');
   const [prescriptionID, setPrescriptionID] = useState('');
-  const [prescribingDoctor, setPrescribingDoctor] = useState('Dr. Anita Mehta');
+  const [prescribingDoctor, setPrescribingDoctor] = useState(() => getDoctors()[0]?.name || '');
 
   useEffect(() => {
     if (selectedMedForQty) {
@@ -867,6 +868,7 @@ function PharmacyBilling() {
     const handleStorage = () => {
       setInventory(getPharmacyInventory());
       setPatientsList(getPatients());
+      setDoctorsList(getDoctors());
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
@@ -983,7 +985,7 @@ function PharmacyBilling() {
       billNo: `PH-${Date.now().toString().slice(-6)}`,
       patient: patientLabel,
       phone: selectedPatient.mobile || 'N/A',
-      doctor: prescribingDoctor || selectedPatient.doctor || 'Dr. Anita Mehta',
+      doctor: prescribingDoctor || selectedPatient.doctor || doctorsList[0]?.name || 'Duty Doctor',
       date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       items: cart.length,
@@ -1145,7 +1147,7 @@ function PharmacyBilling() {
                                 </span>
                               </div>
                               <p className="text-[10px] text-slate-400 font-medium">
-                                ID: #PAT-00{p.id} • Phone: {p.mobile || 'N/A'} • Doctor: {p.doctor || 'Dr. Anita Mehta'}
+                                ID: #PAT-00{p.id} • Phone: {p.mobile || 'N/A'} • Doctor: {p.doctor || doctorsList[0]?.name || 'Duty Doctor'}
                               </p>
                             </div>
                             <span className="text-xs font-bold text-brand-primary opacity-0 group-hover:opacity-100">Select</span>
@@ -1169,11 +1171,17 @@ function PharmacyBilling() {
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1">Prescribing Doctor</label>
                 <input 
                   type="text"
+                  list="pharmacy-doctors-list"
                   value={prescribingDoctor}
                   onChange={(e) => setPrescribingDoctor(e.target.value)}
                   className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none"
-                  placeholder="e.g. Dr. Anita Mehta"
+                  placeholder="Select or enter doctor name"
                 />
+                <datalist id="pharmacy-doctors-list">
+                  {doctorsList.map((d: any) => (
+                    <option key={d.id} value={d.name}>{d.spec}</option>
+                  ))}
+                </datalist>
               </div>
 
               <div>
@@ -1668,7 +1676,7 @@ function PharmacyBilling() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || 'Dr. Anita Mehta'}</p>
+                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || doctorsList[0]?.name || 'Duty Doctor'}</p>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>
@@ -1928,7 +1936,7 @@ function SalesRegister() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || 'Dr. Anita Mehta'}</p>
+                  <p className="font-bold text-slate-800 mt-0.5">{saleReceiptForPrint.doctor || getDoctors()[0]?.name || 'Duty Doctor'}</p>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ICONS } from '../constants';
 import { 
-  getDoctors, saveDoctor, deleteDoctor, 
+  getDoctors, saveDoctor, deleteDoctor, propagateDoctorRename,
   getStaffUsers, saveStaffUser, deleteStaffUser,
   getHospitalSettings, saveHospitalSettings,
   getBillingConfig, saveBillingConfig
@@ -591,6 +591,9 @@ function DoctorMaster() {
     };
 
     await saveDoctor(docObj);
+    if (editingDoctor && editingDoctor.name !== nameFormatted) {
+      await propagateDoctorRename(editingDoctor.name, nameFormatted);
+    }
     setDoctors(getDoctors());
     setShowAddModal(false);
   };

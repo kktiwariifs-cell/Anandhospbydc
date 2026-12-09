@@ -85,10 +85,10 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
   const [billType, setBillType] = useState('OPD Patient');
 
   // Doctor / Staff Fee Form State
-  const [doctorsList] = useState<any[]>(() => getDoctors());
+  const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
   const [staffList] = useState<any[]>(() => getStaffUsers());
   const [docRole, setDocRole] = useState('Visiting Consultant');
-  const [selectedDocName, setSelectedDocName] = useState('Dr. Rajesh Mehta');
+  const [selectedDocName, setSelectedDocName] = useState(() => getDoctors()[0]?.name || 'Other / Visiting Doctor');
   const [customDocName, setCustomDocName] = useState('');
   const [procedureScope, setProcedureScope] = useState('Phacoemulsification Cataract');
   const [docFeeRate, setDocFeeRate] = useState(5000);
@@ -102,6 +102,8 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
   useEffect(() => {
     const handleStorage = () => {
       setPatients(getPatients());
+      const latestDocs = getDoctors();
+      setDoctorsList(latestDocs);
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
@@ -688,11 +690,6 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                           }}
                           className="w-full bg-slate-50 rounded-xl p-3 text-xs font-bold border border-slate-200 outline-none focus:border-indigo-500"
                         >
-                          <option>Dr. Rajesh Mehta (Visiting Consultant)</option>
-                          <option>Dr. Sameer Kumar (Cataract Surgeon)</option>
-                          <option>Dr. Anita Mehta (Retina Specialist)</option>
-                          <option>Dr. Alok Sharma (Cornea Expert)</option>
-                          <option>Dr. Rajesh Gupta (Glaucoma Expert)</option>
                           {doctorsList.map(d => (
                             <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
                           ))}

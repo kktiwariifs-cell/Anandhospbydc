@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
-import { saveOTBooking, getOTBookings, saveOTChecklist, getOTChecklists, saveSurgicalRecord, getSurgicalRecords, getPatients } from '../lib/store';
+import { saveOTBooking, getOTBookings, saveOTChecklist, getOTChecklists, saveSurgicalRecord, getSurgicalRecords, getPatients, getDoctors } from '../lib/store';
 
 export default function Surgery() {
   const navigate = useNavigate();
@@ -69,11 +69,12 @@ export default function Surgery() {
 function SurgeryScheduler() {
   const navigate = useNavigate();
   const [patients] = useState<any[]>(getPatients);
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
   const [bookings, setBookings] = useState<any[]>(getOTBookings);
   const [formData, setFormData] = useState({
     patientName: '',
     surgeryType: 'Cataract Phaco',
-    surgeon: 'Dr. Anand Sharma',
+    surgeon: getDoctors()[0]?.name || '',
     anesthetist: 'Dr. Rajesh Kumar',
     otRoom: 'OT-1',
     startTime: '',
@@ -83,7 +84,10 @@ function SurgeryScheduler() {
   const [savedSuccess, setSavedSuccess] = useState(false);
 
   useEffect(() => {
-    const handleStorage = () => setBookings(getOTBookings());
+    const handleStorage = () => {
+      setBookings(getOTBookings());
+      setDoctors(getDoctors());
+    };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
@@ -106,7 +110,7 @@ function SurgeryScheduler() {
     setFormData({
       patientName: '',
       surgeryType: 'Cataract Phaco',
-      surgeon: 'Dr. Anand Sharma',
+      surgeon: doctors[0]?.name || '',
       anesthetist: 'Dr. Rajesh Kumar',
       otRoom: 'OT-1',
       startTime: '',
@@ -158,11 +162,17 @@ function SurgeryScheduler() {
             <label className="block text-xs font-bold text-slate-700 mb-2 uppercase tracking-wide">Surgeon</label>
             <input 
               type="text"
+              list="surgery-doctors-list"
               value={formData.surgeon}
               onChange={e => setFormData({ ...formData, surgeon: e.target.value })}
               className="w-full bg-slate-50 border-transparent border-2 focus:border-brand-primary/20 focus:bg-white rounded-xl py-3 px-4 text-sm outline-none transition-all"
-              placeholder="Surgeon Name"
+              placeholder="Select or enter Surgeon Name"
             />
+            <datalist id="surgery-doctors-list">
+              {doctors.map((d: any) => (
+                <option key={d.id} value={d.name}>{d.spec}</option>
+              ))}
+            </datalist>
           </div>
 
           <div>

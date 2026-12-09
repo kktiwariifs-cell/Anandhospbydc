@@ -74,6 +74,8 @@ export const syncAllDataWithSupabase = async () => {
         emergencyContact: p.emergency_contact,
         emergencyPhone: p.emergency_phone,
         history: p.medical_history,
+        doctor: p.raw_data?.doctor || p.doctor || '',
+        vitals: p.raw_data?.vitals || p.vitals || undefined,
         avatar: p.photo_url || `https://api.dicebear.com/7.x/initials/svg?seed=${encodeURIComponent(p.name)}`,
         status: p.status || 'Registered',
         date: p.date || new Date().toLocaleDateString('en-IN')
@@ -1099,7 +1101,12 @@ export const savePatient = async (patient: any) => {
       registration_note: patient.registrationNote || '',
       photo_url: patient.avatar || null,
       status: patient.status || 'Registered',
-      date: patient.date || new Date().toLocaleDateString('en-IN')
+      date: patient.date || new Date().toLocaleDateString('en-IN'),
+      raw_data: {
+        ...(patient.rawData || {}),
+        doctor: patient.doctor || '',
+        vitals: patient.vitals || null
+      }
     };
     await supabase.from('patients').upsert(payload);
   } catch (err) {
@@ -1328,6 +1335,51 @@ export const deleteDoctor = async (id: string) => {
     console.warn('Error deleting doctor from Supabase:', err);
   }
   return filtered;
+};
+
+export const propagateDoctorRename = async (oldName: string, newName: string) => {
+  if (!oldName || !newName || oldName === newName) return;
+
+  const patients = getPatients();
+  let patientsChanged = false;
+  for (const p of patients) {
+    if (p.doctor === oldName) {
+      p.doctor = newName;
+      patientsChanged = true;
+      await savePatient(p);
+    }
+  }
+  if (patientsChanged) {
+    localStorage.setItem('hospital_patients', JSON.stringify(patients));
+  }
+
+  const appointments = getAppointments();
+  let aptsChanged = false;
+  for (const a of appointments) {
+    if (a.doctor === oldName) {
+      a.doctor = newName;
+      aptsChanged = true;
+      await saveAppointment(a);
+    }
+  }
+  if (aptsChanged) {
+    localStorage.setItem('hospital_appointments', JSON.stringify(appointments));
+  }
+
+  const bills = getBills();
+  let billsChanged = false;
+  for (const b of bills) {
+    if (b.doctor === oldName) {
+      b.doctor = newName;
+      billsChanged = true;
+      await saveBill(b);
+    }
+  }
+  if (billsChanged) {
+    localStorage.setItem('hospital_bills', JSON.stringify(bills));
+  }
+
+  window.dispatchEvent(new Event('storage'));
 };
 
 // --- IPD Beds & Admissions Engine ---

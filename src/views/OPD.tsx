@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ICONS } from '../constants';
-import { getPatients } from '../lib/store';
+import { getPatients, getDoctors } from '../lib/store';
 
 export default function OPD() {
   const navigate = useNavigate();
@@ -174,14 +174,24 @@ function OPDRegistration() {
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [patients, setPatients] = useState<any[]>(() => getPatients());
-  const [assignedDoctor, setAssignedDoctor] = useState('Dr. Anita Mehta (Retina)');
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
+  const [assignedDoctor, setAssignedDoctor] = useState(() => getDoctors()[0]?.name || '');
   const [tokenNo, setTokenNo] = useState(42);
   const [waitMins, setWaitMins] = useState(15);
   const [queueCount, setQueueCount] = useState(3);
 
   useEffect(() => {
-    setPatients(getPatients());
-  }, []);
+    const handleStorage = () => {
+      const latestDocs = getDoctors();
+      setPatients(getPatients());
+      setDoctors(latestDocs);
+      if (latestDocs.length > 0 && !latestDocs.some((d: any) => d.name === assignedDoctor)) {
+        setAssignedDoctor(latestDocs[0].name);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [assignedDoctor]);
 
   const handleCheckIn = () => {
     if (!selectedPatient) {
@@ -267,9 +277,12 @@ function OPDRegistration() {
                onChange={e => setAssignedDoctor(e.target.value)}
                className="w-full bg-slate-50 rounded-xl p-3 text-sm"
              >
-                <option>Dr. Anita Mehta (Retina)</option>
-                <option>Dr. Rajesh Gupta (Glaucoma)</option>
-                <option>Dr. Alok Sharma (Pachymetry)</option>
+                {doctors.map((d: any) => (
+                  <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+                ))}
+                {assignedDoctor && !doctors.some((d: any) => d.name === assignedDoctor) && (
+                  <option value={assignedDoctor}>{assignedDoctor}</option>
+                )}
              </select>
           </div>
        </div>

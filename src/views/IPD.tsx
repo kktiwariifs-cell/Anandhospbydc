@@ -81,7 +81,7 @@ function AdmissionList() {
   const [gender, setGender] = useState('Male');
   const [mobile, setMobile] = useState('');
   const [guardianName, setGuardianName] = useState('');
-  const [doctor, setDoctor] = useState('Dr. Alok Sharma');
+  const [doctor, setDoctor] = useState(() => getDoctors()[0]?.name || '');
   const [department, setDepartment] = useState('Cataract / General Eye');
   const [selectedBedId, setSelectedBedId] = useState('');
   const [admissionType, setAdmissionType] = useState('Elective OT');
@@ -89,15 +89,22 @@ function AdmissionList() {
   const [advancePaid, setAdvancePaid] = useState('5000');
   const [diagnosis, setDiagnosis] = useState('');
 
-  const doctorsList = getDoctors();
+  const [doctorsList, setDoctorsList] = useState(() => getDoctors());
 
   const loadData = () => {
     setAdmissions(getIPDAdmissions());
     setBeds(getIPDBeds());
+    const latestDocs = getDoctors();
+    setDoctorsList(latestDocs);
+    if (latestDocs.length > 0 && !latestDocs.some(d => d.name === doctor)) {
+      setDoctor(latestDocs[0].name);
+    }
   };
 
   useEffect(() => {
     loadData();
+    window.addEventListener('storage', loadData);
+    return () => window.removeEventListener('storage', loadData);
   }, []);
 
   const vacantBeds = beds.filter(b => b.status === 'Vacant');
@@ -467,16 +474,23 @@ function BedManagement() {
 
   // Allotment Modal State
   const [allotPatientName, setAllotPatientName] = useState('');
-  const [allotDoctor, setAllotDoctor] = useState('Dr. Alok Sharma');
+  const [allotDoctor, setAllotDoctor] = useState(() => getDoctors()[0]?.name || '');
 
-  const doctorsList = getDoctors();
+  const [doctorsList, setDoctorsList] = useState(() => getDoctors());
 
   const loadBeds = () => {
     setBeds(getIPDBeds());
+    const latestDocs = getDoctors();
+    setDoctorsList(latestDocs);
+    if (latestDocs.length > 0 && !latestDocs.some(d => d.name === allotDoctor)) {
+      setAllotDoctor(latestDocs[0].name);
+    }
   };
 
   useEffect(() => {
     loadBeds();
+    window.addEventListener('storage', loadBeds);
+    return () => window.removeEventListener('storage', loadBeds);
   }, []);
 
   const wardNames = ['All Wards', 'General Ward', 'Private Room', 'Semi-Private', 'ICU / Recovery'];

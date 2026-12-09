@@ -1,10 +1,10 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS, MOCK_ADMISSIONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
 import { PrescriptionTemplate } from '../components/PrescriptionTemplate';
 import { parseImportFile, downloadExcel, normalizeAppointmentRecord } from '../lib/importUtils';
-import { getAppointments, saveAppointment, saveBill, getPatients, getHospitalSettings } from '../lib/store';
+import { getAppointments, saveAppointment, saveBill, getPatients, getHospitalSettings, getDoctors } from '../lib/store';
 import { Upload, FileSpreadsheet, Download, Banknote, QrCode, CreditCard, Building2, Clock, CheckCircle2, DollarSign } from 'lucide-react';
 
 export default function Appointments() {
@@ -70,7 +70,7 @@ export default function Appointments() {
       a.amount || a.fees || 500,
       a.date || new Date().toLocaleDateString('en-IN'),
       a.patient || a.patientName || 'N/A',
-      a.doctor || 'Dr. Anita Mehta',
+      a.doctor || getDoctors()[0]?.name || '',
       a.department || 'General Eye Care',
       a.time || '10:00 AM',
       a.status || 'Confirmed'
@@ -267,11 +267,11 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
                   </tr>
                   <tr>
                     <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Age / Gender</td>
-                    <td className="p-2 text-slate-700">32 / {patient.gender || 'Male'}</td>
+                    <td className="p-2 text-slate-700">{patient.age || '—'} / {patient.gender || '—'}</td>
                   </tr>
                   <tr>
                     <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Doctor</td>
-                    <td className="p-2 text-slate-700 uppercase">{patient.doctor || 'DR RAJU SINGH'}</td>
+                    <td className="p-2 text-slate-700 uppercase">{patient.doctor || getDoctors()[0]?.name || 'Duty Doctor'}</td>
                   </tr>
                   <tr>
                     <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Date</td>
@@ -340,75 +340,152 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
 }
 
 function ScheduleView({ onPrintToken, onPrintPrescription }: { onPrintToken: (data: any) => void, onPrintPrescription: (patient: any) => void }) {
-  const timeSlots = ['09:00 AM', '10:00 AM', '11:00 AM', '12:00 PM', '01:00 PM', '02:00 PM', '03:00 PM', '04:00 PM'];
+  const navigate = useNavigate();
+  const [appointments, setAppointments] = useState<any[]>(() => getAppointments());
+  const [patients, setPatients] = useState<any[]>(() => getPatients());
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
+  const [filterDoc, setFilterDoc] = useState('All');
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setAppointments(getAppointments());
+      setPatients(getPatients());
+      setDoctors(getDoctors());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const filteredAppointments = appointments.filter((a: any) =>
+    filterDoc === 'All' || a.doctor === filterDoc
+  );
+
+  const timeSlots = ['09:30 AM', '10:30 AM', '11:30 AM', '12:30 PM', '02:30 PM', '04:30 PM'];
   
   return (
     <div className="p-8">
-      <div className="flex items-center justify-between mb-6">
-        <h3 className="font-bold text-slate-700">Today's Schedule</h3>
-        <div className="flex items-center gap-4">
-           <button className="p-2 hover:bg-slate-50 rounded-lg"><ICONS.Search size={18} className="text-slate-400" /></button>
-           <button className="flex items-center gap-2 px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-xs font-bold border border-slate-200">
-             Filter: All Doctors
-           </button>
+      <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
+        <h3 className="font-bold text-slate-700">Appointments & Doctor Schedule ({filteredAppointments.length})</h3>
+        <div className="flex items-center gap-3">
+          <select
+            value={filterDoc}
+            onChange={(e) => setFilterDoc(e.target.value)}
+            className="px-4 py-2 bg-slate-50 text-slate-600 rounded-xl text-xs font-bold border border-slate-200 outline-none"
+          >
+            <option value="All">Filter: All Doctors</option>
+            {doctors.map((d: any) => (
+              <option key={d.id} value={d.name}>{d.name}</option>
+            ))}
+          </select>
+          <button
+            onClick={() => navigate('/appointments/book-appointment')}
+            className="px-4 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-sm hover:scale-105 transition-all"
+          >
+            + Book Appointment
+          </button>
         </div>
       </div>
 
-      <div className="space-y-4">
-        {timeSlots.map((time, idx) => (
-          <div key={time} className="flex gap-6 items-start group">
-            <span className="text-xs font-bold text-slate-400 w-20 pt-1">{time}</span>
-            <div className={`flex-1 p-4 rounded-2xl border transition-all ${idx % 3 === 0 ? 'bg-brand-primary/5 border-brand-primary/20' : 'border-slate-100 group-hover:border-slate-200 bg-white'}`}>
-               {idx % 3 === 0 ? (
-                 <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-bold text-sm text-slate-800">Mahesh Kumar - <span className="text-brand-primary">Check-up</span></p>
-                      <p className="text-[10px] text-slate-500 font-medium mt-1">Ref by: Self | Dr. Gupta</p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <button 
-                        onClick={() => onPrintPrescription && onPrintPrescription({ id: idx, name: 'Mahesh Kumar', age: 42, gender: 'Male', vitals: { bp: '130/85', pulse: '78', weight: '70kg', temp: '98.6F', spo2: '98%' } })}
-                        className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
-                        title="Generate Prescription Template"
-                      >
-                        <ICONS.Plus size={16} />
-                      </button>
-                      <button 
-                        onClick={() => onPrintToken({ patientName: 'Mahesh Kumar', time, doctor: 'Dr. Gupta', token: '42' })}
-                        className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
-                        title="Print Token"
-                      >
-                        <ICONS.Reports size={16} />
-                      </button>
-                      <span className="px-3 py-1 bg-brand-primary/10 text-brand-primary rounded-full text-[10px] font-bold">Confirmed</span>
-                    </div>
-                 </div>
-               ) : (
-                 <button className="text-[10px] font-bold text-slate-300 uppercase tracking-widest hover:text-brand-primary transition-colors text-left">+ Book Slot</button>
-               )}
-            </div>
-          </div>
-        ))}
-      </div>
+      {filteredAppointments.length > 0 ? (
+        <div className="space-y-3 mb-8">
+          {filteredAppointments.map((apt: any, idx: number) => {
+            const matchedPat = patients.find((p: any) =>
+              (apt.patientId && p.id?.toString() === apt.patientId?.toString()) ||
+              p.name?.toLowerCase() === (apt.patient || apt.patientName)?.toLowerCase()
+            );
+            const mobileVal = apt.mobile || matchedPat?.mobile || 'N/A';
+            const docVal = apt.doctor || matchedPat?.doctor || doctors[0]?.name || '';
+            return (
+              <div key={apt.id || idx} className="flex gap-6 items-center group">
+                <span className="text-xs font-bold text-slate-400 w-24 shrink-0">{apt.time || timeSlots[idx % timeSlots.length]}</span>
+                <div className="flex-1 p-4 rounded-2xl border bg-brand-primary/5 border-brand-primary/20 flex items-center justify-between">
+                  <div>
+                    <p className="font-bold text-sm text-slate-800">
+                      {apt.patient || apt.patientName} - <span className="text-brand-primary">{apt.department || 'OPD'}</span>
+                    </p>
+                    <p className="text-[10px] text-slate-500 font-medium mt-1">
+                      Doctor: {docVal || 'Assigned Doctor'} • Mobile: {mobileVal} • Date: {apt.date || 'Today'}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <button 
+                      onClick={() => onPrintPrescription && onPrintPrescription({
+                        id: matchedPat?.id || apt.patientId || apt.id,
+                        name: apt.patient || apt.patientName,
+                        age: apt.age || matchedPat?.age,
+                        gender: apt.gender || matchedPat?.gender,
+                        mobile: mobileVal,
+                        doctor: docVal,
+                        vitals: matchedPat?.vitals || null
+                      })}
+                      className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
+                      title="Generate Prescription Template"
+                    >
+                      <ICONS.Plus size={16} />
+                    </button>
+                    <button 
+                      onClick={() => onPrintToken({
+                        patientName: apt.patient || apt.patientName,
+                        time: apt.time,
+                        date: apt.date,
+                        doctor: docVal,
+                        token: apt.token || (idx + 1),
+                        age: apt.age || matchedPat?.age,
+                        gender: apt.gender || matchedPat?.gender,
+                        fees: apt.fees || apt.amount,
+                        paymentMode: apt.paymentMode
+                      })}
+                      className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
+                      title="Print Token"
+                    >
+                      <ICONS.Reports size={16} />
+                    </button>
+                    <span className="px-3 py-1 bg-brand-primary/10 text-brand-primary rounded-full text-[10px] font-bold">{apt.status || 'Confirmed'}</span>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="py-12 text-center bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 mb-8">
+          <p className="text-sm font-bold text-slate-500">No appointments booked yet.</p>
+          <p className="text-xs text-slate-400 mt-1">Click "+ Book Appointment" to schedule a patient visit.</p>
+        </div>
+      )}
     </div>
   );
 }
 
 function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) {
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
   const [patientName, setPatientName] = useState('');
   const [gender, setGender] = useState('Male');
   const [age, setAge] = useState('35');
   const [mobile, setMobile] = useState('');
   const [date, setDate] = useState(new Date().toISOString().split('T')[0]);
   const [timeSlot, setTimeSlot] = useState('10:30 AM');
-  const [doctor, setDoctor] = useState('Dr. Anita Mehta');
+  const [doctor, setDoctor] = useState(() => getDoctors()[0]?.name || '');
   const [department, setDepartment] = useState('General Eye Care');
   const [fees, setFees] = useState(500);
   const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Card' | 'Net Banking' | 'Pending'>('Cash');
   const [txnRef, setTxnRef] = useState('');
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState('');
 
-  const registeredPatients = getPatients();
+  const [registeredPatients, setRegisteredPatients] = useState<any[]>(() => getPatients());
+
+  useEffect(() => {
+    const handleStorage = () => {
+      const latestDocs = getDoctors();
+      setDoctors(latestDocs);
+      setRegisteredPatients(getPatients());
+      if (latestDocs.length > 0 && !latestDocs.some((d: any) => d.name === doctor)) {
+        setDoctor(latestDocs[0].name);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [doctor]);
 
   const handleSelectExistingPatient = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const pId = e.target.value;
@@ -418,7 +495,8 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
       setPatientName(found.name);
       if (found.gender) setGender(found.gender);
       if (found.age) setAge(found.age.toString());
-      if (found.mobile) setMobile(found.mobile);
+      if (found.mobile && found.mobile !== 'N/A') setMobile(found.mobile);
+      if (found.doctor) setDoctor(found.doctor);
     }
   };
 
@@ -588,10 +666,12 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
               onChange={(e) => setDoctor(e.target.value)}
               className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
             >
-              <option value="Dr. Anita Mehta">Dr. Anita Mehta (Chief Ophthalmologist)</option>
-              <option value="Dr. Sameer Kumar">Dr. Sameer Kumar (Cataract Specialist)</option>
-              <option value="Dr. Raju Singh">Dr. Raju Singh (Retina Surgeon)</option>
-              <option value="Dr. V. K. Gupta">Dr. V. K. Gupta (Glaucoma Specialist)</option>
+              {doctors.map((d: any) => (
+                <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+              ))}
+              {doctor && !doctors.some((d: any) => d.name === doctor) && (
+                <option value={doctor}>{doctor}</option>
+              )}
             </select>
           </div>
 
