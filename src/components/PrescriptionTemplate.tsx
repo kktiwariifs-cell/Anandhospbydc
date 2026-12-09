@@ -202,8 +202,7 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                 )}
                 <div>
                   <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">{settings.hospitalName || 'Anand Hospital & Eye Care Center'}</h1>
-                  <p className="text-xs font-bold text-slate-600 mt-1 uppercase tracking-widest">Multi-Specialty Eye Care & Surgical Center</p>
-                  <div className="mt-3 text-[10px] text-slate-500 space-y-0.5 font-bold uppercase tracking-wider">
+                  <div className="mt-2 text-[10px] text-slate-500 space-y-0.5 font-bold uppercase tracking-wider">
                     <p>{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
                     <p>Phone: {settings.phoneNumbers || '+91 7015022218'} | {settings.primaryEmail || 'info@anand.com'}</p>
                   </div>
