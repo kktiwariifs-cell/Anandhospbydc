@@ -692,6 +692,8 @@ function DoctorMaster() {
                   >
                     <option>Retina Specialist</option>
                     <option>Cataract & Phaco Surgeon</option>
+                    <option>Cataract & Phaco Surgeon, Medical Retina</option>
+                    <option>Medical Retina</option>
                     <option>Glaucoma Expert</option>
                     <option>Cornea & Refractive (LASIK)</option>
                     <option>Pediatric Ophthalmology</option>

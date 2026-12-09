@@ -109,7 +109,7 @@ export const NAVIGATION = [
     icon: 'Billing', 
     path: '/billing',
     roles: ['Accountant', 'Admin', 'Receptionist'],
-    submenus: ['OPD Billing', 'IPD Billing', 'Pharmacy/Optical']
+    submenus: ['OPD Billing', 'IPD Billing', 'Pharmacy/Optical', 'Fee Receipt']
   },
   { 
     name: 'Reports', 

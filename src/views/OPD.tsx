@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence } from 'motion/react';
 import { ICONS } from '../constants';
-import { getPatients, getDoctors } from '../lib/store';
+import { getPatients, getDoctors, getBillingConfig, saveBill, getHospitalSettings } from '../lib/store';
 
 export default function OPD() {
   const navigate = useNavigate();
@@ -103,22 +103,163 @@ function Diagnosis() {
 }
 
 function OPDBilling() {
+  const hospitalSettings = getHospitalSettings();
+  const resolveDocFee = (docName: string, docsList: any[]) => {
+    const matched = docsList.find((d: any) => d.name === docName);
+    if (matched && matched.fee !== undefined && matched.fee !== null && !isNaN(Number(matched.fee))) {
+      return Number(matched.fee);
+    }
+    return Number(getBillingConfig().standardAppointmentFee || 500);
+  };
+
+  const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
+  const [patients, setPatients] = useState<any[]>(() => getPatients());
+  const [selectedDoctor, setSelectedDoctor] = useState(() => getDoctors()[0]?.name || '');
+  const [patientName, setPatientName] = useState('');
+  const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
+  const [paymentMode, setPaymentMode] = useState('Cash');
+  const [billItems, setBillItems] = useState<{ id: string; name: string; price: number }[]>([]);
+  const [feeReceiptData, setFeeReceiptData] = useState<any | null>(null);
+
+  useEffect(() => {
+    const handleStorage = () => {
+      const latestDocs = getDoctors();
+      setDoctors(latestDocs);
+      setPatients(getPatients());
+      if (latestDocs.length > 0 && !latestDocs.some((d: any) => d.name === selectedDoctor)) {
+        setSelectedDoctor(latestDocs[0].name);
+      }
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, [selectedDoctor]);
+
+  const currentDocFee = resolveDocFee(selectedDoctor, doctors);
+
   const opdServices = [
-    { id: 'O1', name: 'OPD Consultation', price: 500 },
+    { id: 'O1', name: `OPD Consultation (${selectedDoctor || 'Doctor'})`, price: currentDocFee },
     { id: 'O2', name: 'Refraction / Vision Test', price: 100 },
     { id: 'O3', name: 'Fundus Examination', price: 300 },
     { id: 'O4', name: 'IOP Measurement', price: 150 },
   ];
 
+  const addServiceItem = (svc: { id: string; name: string; price: number }) => {
+    setBillItems(prev => [...prev, { id: `${svc.id}-${Date.now()}-${Math.random()}`, name: svc.name, price: svc.price }]);
+  };
+
+  const removeServiceItem = (id: string) => {
+    setBillItems(prev => prev.filter(it => it.id !== id));
+  };
+
+  const subtotal = billItems.reduce((sum, it) => sum + Number(it.price || 0), 0);
+  const total = subtotal;
+
+  const handleOpenFeeReceipt = () => {
+    const itemsToBill = billItems.length > 0
+      ? billItems
+      : [{ id: 'O1', name: `OPD Consultation (${selectedDoctor || 'Doctor'})`, price: currentDocFee }];
+    const finalTotal = itemsToBill.reduce((sum, it) => sum + Number(it.price || 0), 0);
+    const pName = selectedPatient?.name || patientName.trim() || 'Walk-in Patient';
+    const receiptId = `OPD-${Date.now().toString().slice(-5)}`;
+
+    const billPayload = {
+      id: receiptId,
+      patient: pName,
+      phone: selectedPatient?.mobile || 'N/A',
+      doctor: selectedDoctor,
+      type: 'OPD',
+      description: itemsToBill.map(i => i.name).join(', '),
+      date: new Date().toLocaleDateString('en-IN'),
+      items: itemsToBill.length,
+      lineItems: itemsToBill,
+      amount: finalTotal,
+      paidAmount: finalTotal,
+      dueAmount: 0,
+      status: 'Completed',
+      payment: paymentMode,
+    };
+
+    saveBill(billPayload);
+    setFeeReceiptData(billPayload);
+  };
+
   return (
     <div className="space-y-8">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">Direct OPD Billing</h3>
-        <p className="text-[10px] font-bold text-slate-400">PATIENT: WALK-IN / REGISTERED</p>
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h3 className="text-sm font-black text-slate-400 uppercase tracking-widest">Direct OPD Billing</h3>
+          <p className="text-[10px] font-bold text-slate-500 mt-1">Doctor consultation fee is automatically fetched from Doctor Master</p>
+        </div>
+        <button
+          onClick={handleOpenFeeReceipt}
+          className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center gap-2"
+        >
+          <ICONS.Reports size={14} />
+          Fee Receipt
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-100">
+        <div>
+          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Select Registered / Walk-in Patient</label>
+          <select
+            value={selectedPatient?.id || ''}
+            onChange={(e) => {
+              const found = patients.find((p: any) => p.id.toString() === e.target.value);
+              setSelectedPatient(found || null);
+              if (found) {
+                setPatientName(found.name);
+                if (found.doctor) setSelectedDoctor(found.doctor);
+              }
+            }}
+            className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none"
+          >
+            <option value="">-- Walk-in / Enter Name Below --</option>
+            {patients.map((p: any) => (
+              <option key={p.id} value={p.id}>{p.name} (#PAT-00{p.id})</option>
+            ))}
+          </select>
+          {!selectedPatient && (
+            <input
+              value={patientName}
+              onChange={(e) => setPatientName(e.target.value)}
+              placeholder="Walk-in Patient Name"
+              className="mt-2 w-full bg-white border border-slate-200 rounded-xl p-2 text-xs font-medium outline-none"
+            />
+          )}
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Consulting Doctor</label>
+          <select
+            value={selectedDoctor}
+            onChange={(e) => setSelectedDoctor(e.target.value)}
+            className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none"
+          >
+            {doctors.map((d: any) => (
+              <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
+            ))}
+            {selectedDoctor && !doctors.some((d: any) => d.name === selectedDoctor) && (
+              <option value={selectedDoctor}>{selectedDoctor}</option>
+            )}
+          </select>
+        </div>
+        <div>
+          <label className="block text-[10px] font-bold text-slate-400 uppercase mb-1">Payment Mode</label>
+          <select
+            value={paymentMode}
+            onChange={(e) => setPaymentMode(e.target.value)}
+            className="w-full bg-white border border-slate-200 rounded-xl p-2.5 text-xs font-bold text-slate-700 outline-none"
+          >
+            <option value="Cash">Cash</option>
+            <option value="UPI">UPI / QR</option>
+            <option value="Card">Card</option>
+            <option value="Net Banking">Net Banking</option>
+          </select>
+        </div>
       </div>
 
       <div className="grid grid-cols-12 gap-8">
-        <div className="col-span-12 lg:col-span-8">
+        <div className="col-span-12 lg:col-span-8 space-y-4">
           <div className="border border-slate-100 rounded-2xl overflow-hidden">
             <table className="w-full text-left">
               <thead className="bg-slate-50 border-b border-slate-100">
@@ -130,12 +271,15 @@ function OPDBilling() {
               </thead>
               <tbody className="divide-y divide-slate-50">
                 {opdServices.map(s => (
-                  <tr key={s.id}>
+                  <tr key={s.id} className="hover:bg-slate-50/50">
                     <td className="px-6 py-4 text-sm font-bold text-slate-700">{s.name}</td>
                     <td className="px-6 py-4 text-sm font-black text-slate-800 text-right italic">₹{s.price}</td>
                     <td className="px-6 py-4 text-right">
-                      <button className="p-1 text-slate-300 hover:text-brand-primary">
-                        <ICONS.Plus size={16} />
+                      <button
+                        onClick={() => addServiceItem(s)}
+                        className="px-3 py-1 bg-brand-primary/10 text-brand-primary hover:bg-brand-primary hover:text-white rounded-lg text-xs font-bold transition-all inline-flex items-center gap-1"
+                      >
+                        <ICONS.Plus size={14} /> Add
                       </button>
                     </td>
                   </tr>
@@ -143,34 +287,128 @@ function OPDBilling() {
               </tbody>
             </table>
           </div>
+
+          {billItems.length > 0 && (
+            <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/50 space-y-2">
+              <p className="text-[10px] font-black text-slate-400 uppercase">Selected Bill Items ({billItems.length})</p>
+              {billItems.map(it => (
+                <div key={it.id} className="flex items-center justify-between bg-white px-4 py-2 rounded-xl border border-slate-100 text-xs">
+                  <span className="font-bold text-slate-700">{it.name}</span>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono font-bold text-slate-800">₹{it.price}</span>
+                    <button onClick={() => removeServiceItem(it.id)} className="text-red-400 hover:text-red-600 font-bold">✕</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        <div className="col-span-12 lg:col-span-4 bg-slate-50 rounded-3xl p-6 border border-slate-100">
+        <div className="col-span-12 lg:col-span-4 bg-slate-50 rounded-3xl p-6 border border-slate-100 h-fit">
           <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-6">Summary</h4>
           <div className="space-y-3 mb-6">
             <div className="flex justify-between text-xs font-bold text-slate-600">
-              <span>Subtotal</span>
-              <span>₹0.00</span>
+              <span>Doctor Consultation Fee</span>
+              <span>₹{currentDocFee.toFixed(2)}</span>
             </div>
             <div className="flex justify-between text-xs font-bold text-slate-600">
-              <span>Tax (GST 5%)</span>
-              <span>₹0.00</span>
+              <span>Selected Items Subtotal</span>
+              <span>₹{subtotal.toFixed(2)}</span>
             </div>
             <div className="pt-3 border-t border-slate-200 flex justify-between text-lg font-black text-brand-primary">
               <span>Total</span>
-              <span>₹0.00</span>
+              <span>₹{(billItems.length > 0 ? total : currentDocFee).toFixed(2)}</span>
             </div>
           </div>
-          <button className="w-full py-4 bg-brand-primary text-white rounded-2xl font-bold shadow-lg shadow-brand-primary/20 hover:scale-102 transition-all">
-            Collect Payment & Print
+          <button
+            onClick={handleOpenFeeReceipt}
+            className="w-full py-4 bg-brand-primary text-white rounded-2xl font-bold shadow-lg shadow-brand-primary/20 hover:scale-[1.01] transition-all flex items-center justify-center gap-2"
+          >
+            <ICONS.Reports size={16} />
+            Collect Payment & Fee Receipt
           </button>
         </div>
       </div>
+
+      <AnimatePresence>
+        {feeReceiptData && (
+          <OPDFeeReceiptModal
+            receipt={feeReceiptData}
+            hospitalSettings={hospitalSettings}
+            onClose={() => setFeeReceiptData(null)}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function OPDFeeReceiptModal({ receipt, hospitalSettings, onClose }: { receipt: any; hospitalSettings: any; onClose: () => void }) {
+  return (
+    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+      <motion.div
+        initial={{ scale: 0.95, opacity: 0 }}
+        animate={{ scale: 1, opacity: 1 }}
+        exit={{ scale: 0.95, opacity: 0 }}
+        className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200"
+      >
+        <div className="border-2 border-slate-800 p-5 rounded-2xl bg-white text-slate-900">
+          <div className="text-center border-b-2 border-slate-800 pb-3 mb-4 flex flex-col items-center">
+            {hospitalSettings.logoUrl && (
+              <img src={hospitalSettings.logoUrl} alt="Logo" className="h-14 object-contain mb-2" />
+            )}
+            <h2 className="text-lg font-black uppercase text-slate-900 font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
+            <p className="text-[10px] text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+            <span className="mt-2 px-3 py-0.5 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-full">
+              OPD Fee Receipt
+            </span>
+          </div>
+          <div className="space-y-2 text-xs mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
+            <div className="flex justify-between"><span className="font-bold text-slate-500">Receipt No:</span><span className="font-mono font-bold">{receipt.id}</span></div>
+            <div className="flex justify-between"><span className="font-bold text-slate-500">Date:</span><span className="font-mono">{receipt.date}</span></div>
+            <div className="flex justify-between"><span className="font-bold text-slate-500">Patient:</span><span className="font-black">{receipt.patient}</span></div>
+            {receipt.doctor && <div className="flex justify-between"><span className="font-bold text-slate-500">Doctor:</span><span className="font-bold">{receipt.doctor}</span></div>}
+            <div className="flex justify-between"><span className="font-bold text-slate-500">Payment:</span><span className="font-bold text-emerald-700">{receipt.payment || 'Cash'}</span></div>
+          </div>
+          {receipt.lineItems && receipt.lineItems.length > 0 && (
+            <div className="mb-4 text-xs border-t border-slate-200 pt-2 space-y-1">
+              {receipt.lineItems.map((it: any, idx: number) => (
+                <div key={idx} className="flex justify-between">
+                  <span className="text-slate-700">{it.name}</span>
+                  <span className="font-mono font-bold">₹{it.price}</span>
+                </div>
+              ))}
+            </div>
+          )}
+          <div className="border-t-2 border-slate-800 pt-3 flex justify-between text-base font-black">
+            <span>Total Fee Paid:</span>
+            <span className="font-mono">₹{Number(receipt.amount || 0).toLocaleString()}.00</span>
+          </div>
+        </div>
+        <div className="flex gap-3 mt-5 print:hidden">
+          <button
+            onClick={() => {
+              window.focus();
+              window.print();
+            }}
+            className="flex-1 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2"
+          >
+            <ICONS.Billing size={15} /> Print Fee Receipt
+          </button>
+          <button
+            onClick={onClose}
+            className="px-5 py-3 bg-slate-100 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-200"
+          >
+            Close
+          </button>
+        </div>
+      </motion.div>
     </div>
   );
 }
 
 function OPDRegistration() {
+  const hospitalSettings = getHospitalSettings();
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [patients, setPatients] = useState<any[]>(() => getPatients());
@@ -179,6 +417,10 @@ function OPDRegistration() {
   const [tokenNo, setTokenNo] = useState(42);
   const [waitMins, setWaitMins] = useState(15);
   const [queueCount, setQueueCount] = useState(3);
+  const [feeReceiptData, setFeeReceiptData] = useState<any | null>(null);
+
+  const selectedDocObj = doctors.find((d: any) => d.name === assignedDoctor);
+  const consultationFee = selectedDocObj?.fee !== undefined ? Number(selectedDocObj.fee) : Number(getBillingConfig().standardAppointmentFee || 500);
 
   useEffect(() => {
     const handleStorage = () => {
@@ -243,6 +485,7 @@ function OPDRegistration() {
                        onClick={() => {
                          setSelectedPatient(p);
                          setPatientSearch(p.name);
+                         if (p.doctor) setAssignedDoctor(p.doctor);
                        }}
                        className="w-full text-left p-2 rounded-lg text-xs hover:bg-brand-primary/10 hover:text-brand-primary block transition-colors"
                      >
@@ -278,7 +521,7 @@ function OPDRegistration() {
                className="w-full bg-slate-50 rounded-xl p-3 text-sm"
              >
                 {doctors.map((d: any) => (
-                  <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+                  <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
                 ))}
                 {assignedDoctor && !doctors.some((d: any) => d.name === assignedDoctor) && (
                   <option value={assignedDoctor}>{assignedDoctor}</option>
@@ -287,10 +530,14 @@ function OPDRegistration() {
           </div>
        </div>
 
-       <div className="grid grid-cols-3 gap-6">
+       <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
           <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
              <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Token No</p>
              <p className="text-3xl font-bold text-brand-primary">#{tokenNo}</p>
+          </div>
+          <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
+             <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Doctor Fee</p>
+             <p className="text-2xl font-black text-emerald-700">₹{consultationFee}</p>
           </div>
           <div className="p-6 bg-slate-50 rounded-2xl border border-slate-100">
              <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Queue Status</p>
@@ -302,12 +549,51 @@ function OPDRegistration() {
           </div>
        </div>
        
-       <button 
-         onClick={handleCheckIn}
-         className="px-10 py-3 bg-brand-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
-       >
-         Check-in Patient
-       </button>
+       <div className="flex flex-wrap gap-3">
+         <button 
+           onClick={handleCheckIn}
+           className="px-10 py-3 bg-brand-primary text-white rounded-xl text-sm font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all"
+         >
+           Check-in Patient
+         </button>
+         <button
+           onClick={() => {
+             const pName = selectedPatient?.name || patientSearch.trim() || 'Walk-in Patient';
+             const receiptId = `OPD-${Date.now().toString().slice(-5)}`;
+             const receipt = {
+               id: receiptId,
+               patient: pName,
+               phone: selectedPatient?.mobile || 'N/A',
+               doctor: assignedDoctor,
+               type: 'OPD',
+               date: new Date().toLocaleDateString('en-IN'),
+               items: 1,
+               lineItems: [{ name: `OPD Consultation (${assignedDoctor})`, price: consultationFee }],
+               amount: consultationFee,
+               paidAmount: consultationFee,
+               dueAmount: 0,
+               status: 'Completed',
+               payment: 'Cash',
+             };
+             saveBill(receipt);
+             setFeeReceiptData(receipt);
+           }}
+           className="px-6 py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-sm font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center gap-2"
+         >
+           <ICONS.Reports size={16} />
+           Fee Receipt
+         </button>
+       </div>
+
+       <AnimatePresence>
+         {feeReceiptData && (
+           <OPDFeeReceiptModal
+             receipt={feeReceiptData}
+             hospitalSettings={hospitalSettings}
+             onClose={() => setFeeReceiptData(null)}
+           />
+         )}
+       </AnimatePresence>
     </div>
   );
 }

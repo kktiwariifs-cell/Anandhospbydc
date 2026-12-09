@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { ICONS } from '../constants';
-import { saveBill, getPatients, getHospitalSettings } from '../lib/store';
+import { saveBill, getPatients, getHospitalSettings, getDoctors, getBillingConfig } from '../lib/store';
 
 export function ManualBillingModal({ onClose }: { onClose: () => void }) {
   const settings = getHospitalSettings();
@@ -35,20 +35,39 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
       setRefund(0);
     }
   };
+  const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
+  const resolveDocFee = (docName: string, docs = doctorsList) => {
+    const matched = docs.find((d: any) => d.name === docName);
+    if (matched && matched.fee !== undefined && matched.fee !== null && !isNaN(Number(matched.fee))) {
+      return Number(matched.fee);
+    }
+    return Number(getBillingConfig().standardAppointmentFee || 500);
+  };
+
+  useEffect(() => {
+    const handleStorage = () => setDoctorsList(getDoctors());
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
   const [showAddItem, setShowAddItem] = useState(false);
   const [confirmClear, setConfirmClear] = useState(false);
-  const [newItem, setNewItem] = useState({
-    category: 'Operation Charges',
-    name: '',
-    date: new Date().toISOString().split('T')[0],
-    from: new Date().toISOString().split('T')[0],
-    to: new Date().toISOString().split('T')[0],
-    rate: 0,
-    qty: 1,
-    days: 1,
-    tech: 'DR RAJU SINGH',
-    doctor: 'DR ALOK SHARMA',
-    referrer: 'DR RAJU SINGH'
+  const [newItem, setNewItem] = useState(() => {
+    const docs = getDoctors();
+    const firstDoc = docs[0]?.name || '';
+    return {
+      category: 'Operation Charges',
+      name: '',
+      date: new Date().toISOString().split('T')[0],
+      from: new Date().toISOString().split('T')[0],
+      to: new Date().toISOString().split('T')[0],
+      rate: 0,
+      qty: 1,
+      days: 1,
+      tech: firstDoc,
+      doctor: firstDoc,
+      referrer: firstDoc
+    };
   });
 
   const addCharge = () => {
@@ -159,6 +178,7 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                 const bill = {
                   id: `B-${Date.now().toString().slice(-6)}`,
                   patient: selectedPatient?.name,
+                  doctor: selectedPatient?.doctor || doctorsList[0]?.name || '',
                   type: 'IPD',
                   date: new Date().toLocaleDateString('en-IN'),
                   items: charges.length,
@@ -173,7 +193,7 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
               className="px-4 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 flex items-center gap-2 active:scale-95 transition-transform hover:bg-brand-secondary"
             >
               <ICONS.Billing size={14} />
-              Print Final Bill
+              Fee Receipt / Print Final Bill
             </button>
             <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-600">
               <ICONS.Plus className="rotate-45" size={20} />
@@ -204,7 +224,7 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                         { label: 'Patient Name', value: selectedPatient?.name },
                         { label: 'Father Name', value: selectedPatient?.fatherName || 'NA' },
                         { label: 'Patient ID', value: `PAT-00${selectedPatient?.id}` },
-                        { label: 'Consultant Doctor', value: 'DR ALOK SHARMA' },
+                        { label: 'Consultant Doctor', value: selectedPatient?.doctor || doctorsList[0]?.name || 'Duty Doctor' },
                         { label: 'Admission Date', value: formatDate(selectedPatient?.date) },
                         { label: 'Discharge Date', value: formatDate(new Date()) },
                         { label: 'Mobile Number', value: selectedPatient?.mobile || 'NA' }
@@ -566,7 +586,22 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                     <select 
                       className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200"
                       value={newItem.category}
-                      onChange={e => setNewItem({...newItem, category: e.target.value})}
+                      onChange={e => {
+                        const nextCat = e.target.value;
+                        if (nextCat === 'Consultant Charges' || nextCat === 'Visiting Doctor & Staff Fee') {
+                          const defaultDoc = newItem.doctor || doctorsList[0]?.name || '';
+                          const autoFee = resolveDocFee(defaultDoc, doctorsList);
+                          setNewItem({
+                            ...newItem,
+                            category: nextCat,
+                            doctor: defaultDoc,
+                            name: defaultDoc ? `${defaultDoc} Fee` : newItem.name,
+                            rate: autoFee,
+                          });
+                        } else {
+                          setNewItem({...newItem, category: nextCat});
+                        }
+                      }}
                     >
                       <option>Bed Charges</option>
                       <option>Consultant Charges</option>
@@ -610,12 +645,30 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                   {(newItem.category === 'Consultant Charges' || newItem.category === 'Visiting Doctor & Staff Fee') && (
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Doctor / Visiting Consultant / Staff</label>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Select Doctor / Consultant</label>
+                        <select
+                          value={doctorsList.some(d => d.name === newItem.doctor) ? newItem.doctor : 'CUSTOM'}
+                          onChange={e => {
+                            const val = e.target.value;
+                            if (val === 'CUSTOM') {
+                              setNewItem({ ...newItem, doctor: '', name: '' });
+                            } else {
+                              const autoFee = resolveDocFee(val, doctorsList);
+                              setNewItem({ ...newItem, doctor: val, name: `${val} Fee`, rate: autoFee });
+                            }
+                          }}
+                          className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 font-bold mb-2"
+                        >
+                          {doctorsList.map(d => (
+                            <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
+                          ))}
+                          <option value="CUSTOM">+ Visiting / Custom Doctor Name</option>
+                        </select>
                         <input 
                           value={newItem.doctor} 
                           onChange={e => setNewItem({...newItem, doctor: e.target.value, name: `${e.target.value} Fee`})} 
                           className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200" 
-                          placeholder="Doctor or Consultant Name (e.g. Dr. Rajesh Mehta)" 
+                          placeholder="Doctor or Consultant Name" 
                         />
                       </div>
                       <div>
@@ -628,7 +681,10 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Fee Charge Rate (₹)</label>
+                        <div className="flex items-center justify-between mb-1.5">
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Fee Charge Rate (₹)</label>
+                          <span className="text-[10px] font-bold text-emerald-700">Auto-fetched from Doctor Master</span>
+                        </div>
                         <input type="number" value={newItem.rate} onChange={e => setNewItem({...newItem, rate: Number(e.target.value)})} className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 font-mono font-bold" />
                       </div>
                     </div>

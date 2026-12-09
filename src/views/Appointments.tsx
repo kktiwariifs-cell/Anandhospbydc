@@ -4,7 +4,7 @@ import { ICONS, MOCK_ADMISSIONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
 import { PrescriptionTemplate } from '../components/PrescriptionTemplate';
 import { parseImportFile, downloadExcel, normalizeAppointmentRecord } from '../lib/importUtils';
-import { getAppointments, saveAppointment, saveBill, getPatients, getHospitalSettings, getDoctors } from '../lib/store';
+import { getAppointments, saveAppointment, saveBill, getPatients, getHospitalSettings, getDoctors, getBillingConfig } from '../lib/store';
 import { Upload, FileSpreadsheet, Download, Banknote, QrCode, CreditCard, Building2, Clock, CheckCircle2, DollarSign } from 'lucide-react';
 
 export default function Appointments() {
@@ -251,7 +251,7 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
           
           <div className="p-6">
             <div className="text-center mb-6 print:mt-4">
-              <p className="text-xs text-brand-primary font-bold uppercase tracking-widest border-b border-brand-primary/20 pb-2 inline-block px-4">Token / Receipt</p>
+              <p className="text-xs text-brand-primary font-bold uppercase tracking-widest border-b border-brand-primary/20 pb-2 inline-block px-4">OPD Fee Receipt / Token</p>
             </div>
 
             <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">
@@ -283,7 +283,7 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
                   </tr>
                   <tr>
                     <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Fees Billed</td>
-                    <td className="p-2 text-slate-700 font-bold">₹ {Number(patient.fees || patient.amount || 500).toFixed(2)}</td>
+                    <td className="p-2 text-slate-700 font-bold">₹ {Number(patient.fees ?? patient.amount ?? getDoctors().find((d: any) => d.name === patient.doctor)?.fee ?? getBillingConfig().standardAppointmentFee ?? 500).toFixed(2)}</td>
                   </tr>
                   <tr>
                     <td className="p-2 bg-slate-50 font-bold text-slate-600 border-r border-slate-200">Payment Mode</td>
@@ -325,13 +325,13 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
           </button>
           <button 
             onClick={() => {
+              window.focus();
               window.print();
-              onClose();
             }}
             className="flex-1 px-4 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all flex items-center justify-center gap-2"
           >
             <ICONS.Check size={14} />
-            Print Receipt
+            Print Fee Receipt
           </button>
         </div>
       </motion.div>
@@ -432,13 +432,14 @@ function ScheduleView({ onPrintToken, onPrintPrescription }: { onPrintToken: (da
                         token: apt.token || (idx + 1),
                         age: apt.age || matchedPat?.age,
                         gender: apt.gender || matchedPat?.gender,
-                        fees: apt.fees || apt.amount,
+                        fees: apt.fees ?? apt.amount ?? doctors.find((d: any) => d.name === docVal)?.fee ?? getBillingConfig().standardAppointmentFee,
                         paymentMode: apt.paymentMode
                       })}
-                      className="p-2 text-slate-400 hover:text-brand-primary hover:bg-white rounded-lg transition-all"
-                      title="Print Token"
+                      className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 hover:bg-emerald-600 hover:text-white rounded-lg text-[11px] font-bold transition-all flex items-center gap-1.5"
+                      title="Open Fee Receipt"
                     >
-                      <ICONS.Reports size={16} />
+                      <ICONS.Reports size={13} />
+                      Fee Receipt
                     </button>
                     <span className="px-3 py-1 bg-brand-primary/10 text-brand-primary rounded-full text-[10px] font-bold">{apt.status || 'Confirmed'}</span>
                   </div>
@@ -458,6 +459,14 @@ function ScheduleView({ onPrintToken, onPrintPrescription }: { onPrintToken: (da
 }
 
 function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) {
+  const resolveDoctorFee = (docName: string, docsList: any[]) => {
+    const matched = docsList.find((d: any) => d.name === docName);
+    if (matched && matched.fee !== undefined && matched.fee !== null && !isNaN(Number(matched.fee))) {
+      return Number(matched.fee);
+    }
+    return Number(getBillingConfig().standardAppointmentFee || 500);
+  };
+
   const [doctors, setDoctors] = useState<any[]>(() => getDoctors());
   const [patientName, setPatientName] = useState('');
   const [gender, setGender] = useState('Male');
@@ -467,10 +476,16 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
   const [timeSlot, setTimeSlot] = useState('10:30 AM');
   const [doctor, setDoctor] = useState(() => getDoctors()[0]?.name || '');
   const [department, setDepartment] = useState('General Eye Care');
-  const [fees, setFees] = useState(500);
+  const [fees, setFees] = useState(() => {
+    const initialDocs = getDoctors();
+    const firstDoc = initialDocs[0]?.name || '';
+    const matched = initialDocs.find((d: any) => d.name === firstDoc);
+    return matched && matched.fee !== undefined ? Number(matched.fee) : Number(getBillingConfig().standardAppointmentFee || 500);
+  });
   const [paymentMode, setPaymentMode] = useState<'Cash' | 'UPI' | 'Card' | 'Net Banking' | 'Pending'>('Cash');
   const [txnRef, setTxnRef] = useState('');
   const [bookingSuccessMsg, setBookingSuccessMsg] = useState('');
+  const [lastReceipt, setLastReceipt] = useState<any | null>(null);
 
   const [registeredPatients, setRegisteredPatients] = useState<any[]>(() => getPatients());
 
@@ -480,7 +495,11 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
       setDoctors(latestDocs);
       setRegisteredPatients(getPatients());
       if (latestDocs.length > 0 && !latestDocs.some((d: any) => d.name === doctor)) {
-        setDoctor(latestDocs[0].name);
+        const nextName = latestDocs[0].name;
+        setDoctor(nextName);
+        setFees(resolveDoctorFee(nextName, latestDocs));
+      } else if (doctor) {
+        setFees(resolveDoctorFee(doctor, latestDocs));
       }
     };
     window.addEventListener('storage', handleStorage);
@@ -496,7 +515,10 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
       if (found.gender) setGender(found.gender);
       if (found.age) setAge(found.age.toString());
       if (found.mobile && found.mobile !== 'N/A') setMobile(found.mobile);
-      if (found.doctor) setDoctor(found.doctor);
+      if (found.doctor) {
+        setDoctor(found.doctor);
+        setFees(resolveDoctorFee(found.doctor, doctors));
+      }
     }
   };
 
@@ -553,7 +575,8 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
     setBookingSuccessMsg(`🎉 Appointment #${aptId} booked successfully!`);
     setTimeout(() => setBookingSuccessMsg(''), 4000);
 
-    // 3. Open Token Receipt modal
+    // 3. Save last receipt & Open Token / Fee Receipt modal
+    setLastReceipt(newAppointment);
     onShowToken(newAppointment);
   };
 
@@ -663,11 +686,15 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
             <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doctor</label>
             <select 
               value={doctor}
-              onChange={(e) => setDoctor(e.target.value)}
+              onChange={(e) => {
+                const nextDoc = e.target.value;
+                setDoctor(nextDoc);
+                setFees(resolveDoctorFee(nextDoc, doctors));
+              }}
               className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary transition-all font-medium text-slate-800"
             >
               {doctors.map((d: any) => (
-                <option key={d.id} value={d.name}>{d.name} ({d.spec})</option>
+                <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
               ))}
               {doctor && !doctors.some((d: any) => d.name === doctor) && (
                 <option value={doctor}>{doctor}</option>
@@ -734,7 +761,10 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="space-y-1.5">
-            <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">OPD Consultation Fee (INR)</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[10px] font-bold text-slate-600 uppercase tracking-wider">OPD Consultation Fee (INR)</label>
+              <span className="text-[10px] font-bold text-emerald-700">Auto-fetched from Doctor Master</span>
+            </div>
             <div className="relative">
               <span className="absolute left-3.5 top-3 text-slate-400 font-bold text-sm">₹</span>
               <input 
@@ -807,13 +837,37 @@ function BookAppointment({ onShowToken }: { onShowToken: (data: any) => void }) 
         </div>
       </div>
 
-      <button 
-        type="submit"
-        className="w-full py-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-2xl font-bold shadow-xl shadow-brand-primary/20 text-sm hover:scale-[1.01] active:scale-100 transition-all flex items-center justify-center gap-2"
-      >
-        <CheckCircle2 size={18} />
-        Confirm Appointment & Print Token Receipt
-      </button>
+      <div className="flex flex-col sm:flex-row gap-3">
+        <button 
+          type="submit"
+          className="flex-1 py-4 bg-brand-primary hover:bg-brand-primary/90 text-white rounded-2xl font-bold shadow-xl shadow-brand-primary/20 text-sm hover:scale-[1.01] active:scale-100 transition-all flex items-center justify-center gap-2"
+        >
+          <CheckCircle2 size={18} />
+          Confirm Appointment & Fee Receipt
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            const target = lastReceipt || {
+              patientName: patientName.trim() || 'Walk-in Patient',
+              time: timeSlot,
+              date,
+              doctor: doctor || doctors[0]?.name || 'Duty Doctor',
+              token: 'PREVIEW',
+              age,
+              gender,
+              fees: Number(fees),
+              paymentMode,
+              txnRef,
+            };
+            onShowToken(target);
+          }}
+          className="px-6 py-4 bg-emerald-600 hover:bg-emerald-700 text-white rounded-2xl font-bold shadow-lg shadow-emerald-600/20 text-sm transition-all flex items-center justify-center gap-2"
+        >
+          <ICONS.Reports size={18} />
+          Fee Receipt
+        </button>
+      </div>
     </form>
   );
 }
