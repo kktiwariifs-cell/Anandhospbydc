@@ -869,24 +869,18 @@ function PharmacyBilling() {
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
 
-  // Billing Category Segment
+  // Unified OPD / IPD Billing State
   const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
-  const [billingMode, setBillingMode] = useState<'retail' | 'hospital'>('retail');
   const [paymentOption, setPaymentOption] = useState('Cash Collection');
   const [prescriptionID, setPrescriptionID] = useState('');
   const [prescribingDoctor, setPrescribingDoctor] = useState(() => getDoctors()[0]?.name || '');
 
   useEffect(() => {
     if (selectedMedForQty) {
-      const canSplit = Number(selectedMedForQty.packingRatio || 1) > 1;
-      if (billingMode === 'retail') {
-        setModalQtyMode('loose');
-      } else {
-        setModalQtyMode(canSplit ? 'full' : 'loose');
-      }
+      setModalQtyMode('full');
       setModalChosenQty(1);
     }
-  }, [selectedMedForQty, billingMode]);
+  }, [selectedMedForQty]);
 
   useEffect(() => {
     const handleStorage = () => {
@@ -939,43 +933,10 @@ function PharmacyBilling() {
       .reduce((sum, c) => sum + (c.saleType === 'full' ? c.qty * (c.packingRatio || 1) : c.qty), 0);
   };
 
-  const switchBillingMode = (nextMode: 'retail' | 'hospital') => {
-    setBillingMode(nextMode);
-    setShowPatientDropdown(false);
-    if (nextMode === 'retail') {
-      // Convert any splittable 'full' cart rows into 'loose' equivalents for Phutkar loose-only mode
-      setCart(prevCart => {
-        const converted: any[] = [];
-        for (const item of prevCart) {
-          const ratio = Number(item.packingRatio || 1);
-          const targetSaleType: 'full' | 'loose' = ratio > 1 ? 'loose' : item.saleType;
-          const targetQty = (ratio > 1 && item.saleType === 'full') ? item.qty * ratio : item.qty;
-          const unitRate = targetSaleType === 'full' ? item.price : (item.price / ratio);
-          const existing = converted.find(
-            c => c.name.toLowerCase() === item.name.toLowerCase() && c.saleType === targetSaleType
-          );
-          if (existing) {
-            existing.qty += targetQty;
-            existing.total = existing.qty * unitRate;
-          } else {
-            converted.push({
-              ...item,
-              saleType: targetSaleType,
-              qty: targetQty,
-              total: targetQty * unitRate
-            });
-          }
-        }
-        return converted;
-      });
-    }
-  };
-
   const addToCart = (med: any, qty: number = 1, saleType: 'full' | 'loose' = 'full') => {
     const validQty = Math.max(1, Math.floor(Number(qty) || 1));
     const ratio = Number(med.packingRatio || 1);
-    const effectiveSaleType: 'full' | 'loose' =
-      billingMode === 'retail' && ratio > 1 ? 'loose' : saleType;
+    const effectiveSaleType: 'full' | 'loose' = ratio > 1 ? saleType : 'full';
     const existing = cart.find(c => c.name.toLowerCase() === med.name.toLowerCase() && c.saleType === effectiveSaleType);
     const liveStock = getLiveStock(med.name, med.stock);
 
@@ -991,7 +952,7 @@ function PharmacyBilling() {
 
     if (otherBaseQty + neededBaseQty > liveStock) {
       const remaining = Math.max(0, liveStock - otherBaseQty);
-      alert(`Insufficient stock for "${med.name}". Available remaining stock: ${remaining} ${med.looseUnit || 'loose unit'}(s).`);
+      alert(`Insufficient stock for "${med.name}". Available remaining stock: ${remaining} ${med.looseUnit || med.sellingUnit || 'unit'}(s).`);
       return;
     }
 
@@ -1015,54 +976,58 @@ function PharmacyBilling() {
   };
 
   const updateCartQty = (id: string, qty: number, explicitSaleType?: 'full' | 'loose') => {
-    setCart(prevCart => prevCart.map(item => {
-      if (item.id === id) {
-        const ratio = Number(item.packingRatio || 1);
-        const requestedSaleType = explicitSaleType || item.saleType || 'full';
-        const activeSaleType: 'full' | 'loose' =
-          billingMode === 'retail' && ratio > 1 ? 'loose' : requestedSaleType;
-        const newQty = Math.max(1, Math.floor(Number(qty) || 1));
-        const liveStock = getLiveStock(item.name, item.maxStock);
-        const otherBaseQty = prevCart
-          .filter(c => c.id !== id && c.name.toLowerCase() === item.name.toLowerCase())
-          .reduce((sum, c) => sum + (c.saleType === 'full' ? c.qty * (c.packingRatio || 1) : c.qty), 0);
-        const remainingStock = Math.max(0, liveStock - otherBaseQty);
-        const totalBaseQty = activeSaleType === 'full' ? (newQty * ratio) : newQty;
+    setCart(prevCart => {
+      const currentItem = prevCart.find(item => item.id === id);
+      if (!currentItem) return prevCart;
 
-        if (totalBaseQty > remainingStock) {
-          alert(`Insufficient Stock! Remaining available stock for "${item.name}" is ${remainingStock} ${item.looseUnit || 'unit'}(s).`);
-          const maxAllowedQty = Math.max(1, activeSaleType === 'full' ? Math.floor(remainingStock / ratio) : remainingStock);
-          if (remainingStock <= 0 || (activeSaleType === 'full' && Math.floor(remainingStock / ratio) < 1)) {
-            const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
-            return {
+      const ratio = Number(currentItem.packingRatio || 1);
+      const requestedSaleType = explicitSaleType || currentItem.saleType || 'full';
+      const activeSaleType: 'full' | 'loose' = ratio > 1 ? requestedSaleType : 'full';
+      const newQty = Math.max(1, Math.floor(Number(qty) || 1));
+      const liveStock = getLiveStock(currentItem.name, currentItem.maxStock);
+      const otherBaseQty = prevCart
+        .filter(c => c.id !== id && c.name.toLowerCase() === currentItem.name.toLowerCase())
+        .reduce((sum, c) => sum + (c.saleType === 'full' ? c.qty * (c.packingRatio || 1) : c.qty), 0);
+      const remainingStock = Math.max(0, liveStock - otherBaseQty);
+      const totalBaseQty = activeSaleType === 'full' ? (newQty * ratio) : newQty;
+
+      let finalQty = newQty;
+      if (totalBaseQty > remainingStock) {
+        alert(`Insufficient Stock! Remaining available stock for "${currentItem.name}" is ${remainingStock} ${currentItem.looseUnit || currentItem.sellingUnit || 'unit'}(s).`);
+        if (remainingStock <= 0 || (activeSaleType === 'full' && Math.floor(remainingStock / ratio) < 1)) {
+          return prevCart;
+        }
+        finalQty = Math.max(1, activeSaleType === 'full' ? Math.floor(remainingStock / ratio) : remainingStock);
+      }
+
+      const unitRate = activeSaleType === 'full' ? currentItem.price : (currentItem.price / ratio);
+      const duplicateTarget = prevCart.find(
+        c => c.id !== id && c.name.toLowerCase() === currentItem.name.toLowerCase() && c.saleType === activeSaleType
+      );
+
+      if (duplicateTarget) {
+        const mergedQty = duplicateTarget.qty + finalQty;
+        return prevCart
+          .filter(c => c.id !== id)
+          .map(c =>
+            c.id === duplicateTarget.id
+              ? { ...c, maxStock: liveStock, qty: mergedQty, total: mergedQty * unitRate }
+              : c
+          );
+      }
+
+      return prevCart.map(item =>
+        item.id === id
+          ? {
               ...item,
               maxStock: liveStock,
               saleType: activeSaleType,
-              qty: item.qty,
-              total: item.qty * unitRate
-            };
-          }
-          const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
-          return {
-            ...item,
-            maxStock: liveStock,
-            saleType: activeSaleType,
-            qty: maxAllowedQty,
-            total: maxAllowedQty * unitRate
-          };
-        }
-
-        const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
-        return {
-          ...item,
-          maxStock: liveStock,
-          saleType: activeSaleType,
-          qty: newQty,
-          total: newQty * unitRate
-        };
-      }
-      return item;
-    }));
+              qty: finalQty,
+              total: finalQty * unitRate
+            }
+          : item
+      );
+    });
   };
 
   const removeFromCart = (id: string) => {
@@ -1101,8 +1066,7 @@ function PharmacyBilling() {
     }
 
     const pType = getPatientTypeBadge(selectedPatient);
-    const saleTag = billingMode === 'retail' ? 'Phutkar Loose Sale' : 'Hospital OPD/IPD Sale';
-    const patientLabel = `${selectedPatient.name} (#PAT-00${selectedPatient.id}) [${pType} Patient - ${saleTag}]`;
+    const patientLabel = `${selectedPatient.name} (#PAT-00${selectedPatient.id}) [${pType} Patient]`;
     const paymentMode =
       paymentOption === 'Cash Collection'
         ? 'Cash'
@@ -1120,7 +1084,7 @@ function PharmacyBilling() {
       phone: selectedPatient.mobile || 'N/A',
       doctor: prescribingDoctor || selectedPatient.doctor || doctorsList[0]?.name || 'Duty Doctor',
       prescriptionId: prescriptionID || undefined,
-      saleType: billingMode === 'retail' ? 'Retail' : 'Hospital',
+      saleType: pType,
       date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       items: cart.length,
@@ -1172,9 +1136,7 @@ function PharmacyBilling() {
             <div>
                <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest leading-none">Pharmacy Sales Terminal</h3>
                <p className="text-[10px] text-brand-primary font-bold mt-1.5">
-                 {billingMode === 'retail'
-                   ? 'OPD & IPD Patient Billing • Phutkar Loose Medicine Mode'
-                   : 'OPD & IPD Patient Billing • Full Strip / Standard Mode'}
+                 Unified OPD & IPD Patient Billing • Supports Full Strip & Loose Medicine
                </p>
             </div>
             <span className="px-3 py-1 bg-amber-50 text-amber-700 text-[10px] font-black rounded-lg border border-amber-200 uppercase tracking-wider flex items-center gap-1">
@@ -1182,42 +1144,7 @@ function PharmacyBilling() {
             </span>
          </div>
 
-         {/* Phutkar (Loose) vs Hospital OPD/IPD Segment Selection */}
-         <div className="bg-slate-100 p-1 rounded-2xl flex gap-1 mb-6 max-w-md shadow-inner">
-           <button 
-             type="button"
-             onClick={() => switchBillingMode('retail')}
-             className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
-               billingMode === 'retail' 
-                 ? 'bg-white text-amber-700 shadow-md scale-[1.02]' 
-                 : 'text-slate-500 hover:text-slate-700'
-             }`}
-           >
-             💊 Phutkar Sale (Loose)
-           </button>
-           <button 
-             type="button"
-             onClick={() => switchBillingMode('hospital')}
-             className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
-               billingMode === 'hospital' 
-                 ? 'bg-white text-slate-800 shadow-md scale-[1.02]' 
-                 : 'text-slate-500 hover:text-slate-700'
-             }`}
-           >
-             🏥 Hospital OPD / IPD
-           </button>
-         </div>
-
-         {billingMode === 'retail' && (
-           <div className="mb-5 px-4 py-2.5 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-xs">
-             <span className="font-bold text-amber-800">
-               Phutkar Mode Active: Splittable strips are sold in Loose Tablet / Capsule form automatically (no full leaf required).
-             </span>
-             <span className="text-[10px] font-black uppercase text-amber-700 shrink-0 ml-3">Loose Only</span>
-           </div>
-         )}
-
-         {/* OPD / IPD Patient Selection Box (Mandatory in BOTH modes - No Walk-ins allowed) */}
+         {/* OPD / IPD Patient Selection Box (Mandatory - No Walk-ins allowed) */}
          <div className="mb-8 p-6 bg-slate-50 rounded-3xl border border-slate-200/80 shadow-sm space-y-4">
             <div className="flex items-center justify-between">
               <label className="text-[11px] font-black uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
@@ -1412,22 +1339,20 @@ function PharmacyBilling() {
                         {canSplit && (
                            <div className="flex flex-col">
                               <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider mb-1">
-                                {billingMode === 'retail' ? 'Phutkar Unit' : 'Billing Unit'}
+                                Billing Unit
                               </p>
                               <div className="bg-slate-200/60 p-0.5 border border-slate-200/50 rounded-lg flex shadow-inner">
-                                 {billingMode !== 'retail' && (
-                                   <button
-                                      type="button"
-                                      onClick={() => updateCartQty(item.id, item.qty, 'full')}
-                                      className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all ${
-                                         item.saleType === 'full'
-                                            ? 'bg-white text-slate-800 shadow-sm'
-                                            : 'text-slate-500 hover:text-slate-800'
-                                      }`}
-                                   >
-                                      Full {item.sellingUnit}
-                                   </button>
-                                 )}
+                                 <button
+                                    type="button"
+                                    onClick={() => updateCartQty(item.id, item.qty, 'full')}
+                                    className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all ${
+                                       item.saleType === 'full'
+                                          ? 'bg-white text-slate-800 shadow-sm'
+                                          : 'text-slate-500 hover:text-slate-800'
+                                    }`}
+                                 >
+                                    Full {item.sellingUnit}
+                                 </button>
                                  <button
                                     type="button"
                                     onClick={() => updateCartQty(item.id, item.qty, 'loose')}
@@ -1639,68 +1564,49 @@ function PharmacyBilling() {
                    {selectedMedForQty.packingRatio && selectedMedForQty.packingRatio > 1 ? (
                       <div className="space-y-2">
                          <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest">
-                           {billingMode === 'retail' ? 'Phutkar Loose Billing Unit' : 'Select Billing Unit'}
+                           Select Billing Unit (Full Strip or Loose)
                          </label>
-                         {billingMode === 'retail' ? (
-                           <div className="p-3.5 rounded-2xl border border-amber-400 bg-amber-50/70 flex items-center justify-between">
-                             <div>
-                               <span className="text-xs font-bold text-slate-800 block">
-                                 Loose {selectedMedForQty.looseUnit || 'Tablet'} (Phutkar Mode)
-                               </span>
-                               <span className="text-[10px] text-slate-600 font-mono">
-                                 ₹{(selectedMedForQty.price / selectedMedForQty.packingRatio).toFixed(2)} per {selectedMedForQty.looseUnit || 'Tablet'}
-                               </span>
-                               <span className="block text-[9px] text-amber-700 font-bold mt-1">
-                                 Full {selectedMedForQty.sellingUnit || 'Strip'} not required in Phutkar mode
-                               </span>
-                             </div>
-                             <span className="px-2.5 py-1 rounded-lg bg-amber-500 text-white text-[10px] font-black uppercase">
-                               Loose Only
-                             </span>
-                           </div>
-                         ) : (
-                           <div className="grid grid-cols-2 gap-3">
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    setModalQtyMode('full');
-                                    setModalChosenQty(1);
-                                 }}
-                                 className={`flex flex-col p-3.5 rounded-2xl border text-left transition-all relative overflow-hidden ${
-                                    modalQtyMode === 'full'
-                                       ? 'border-brand-primary bg-brand-primary/5 ring-2 ring-brand-primary/10'
-                                       : 'border-slate-100 hover:bg-slate-50/50'
-                                 }`}
-                              >
-                                 <span className="text-xs font-bold text-slate-700">Full {selectedMedForQty.sellingUnit || 'Strip'}</span>
-                                 <span className="text-[10px] text-slate-500 font-mono mt-1">₹{selectedMedForQty.price.toFixed(2)} per Unit</span>
-                                 <span className="text-[9px] text-indigo-500 font-bold mt-1.5 uppercase">Contains {selectedMedForQty.packingRatio} {selectedMedForQty.looseUnit}s</span>
-                                 {modalQtyMode === 'full' && (
-                                    <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-brand-primary text-white flex items-center justify-center text-[8px] font-black">✓</span>
-                                 )}
-                              </button>
+                         <div className="grid grid-cols-2 gap-3">
+                            <button
+                               type="button"
+                               onClick={() => {
+                                  setModalQtyMode('full');
+                                  setModalChosenQty(1);
+                               }}
+                               className={`flex flex-col p-3.5 rounded-2xl border text-left transition-all relative overflow-hidden ${
+                                  modalQtyMode === 'full'
+                                     ? 'border-brand-primary bg-brand-primary/5 ring-2 ring-brand-primary/10'
+                                     : 'border-slate-100 hover:bg-slate-50/50'
+                               }`}
+                            >
+                               <span className="text-xs font-bold text-slate-700">Full {selectedMedForQty.sellingUnit || 'Strip'}</span>
+                               <span className="text-[10px] text-slate-500 font-mono mt-1">₹{selectedMedForQty.price.toFixed(2)} per Unit</span>
+                               <span className="text-[9px] text-indigo-500 font-bold mt-1.5 uppercase">Contains {selectedMedForQty.packingRatio} {selectedMedForQty.looseUnit}s</span>
+                               {modalQtyMode === 'full' && (
+                                  <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-brand-primary text-white flex items-center justify-center text-[8px] font-black">✓</span>
+                               )}
+                            </button>
 
-                              <button
-                                 type="button"
-                                 onClick={() => {
-                                    setModalQtyMode('loose');
-                                    setModalChosenQty(1);
-                                 }}
-                                 className={`flex flex-col p-3.5 rounded-2xl border text-left transition-all relative overflow-hidden ${
-                                    modalQtyMode === 'loose'
-                                       ? 'border-amber-500 bg-amber-500/5 ring-2 ring-amber-500/10'
-                                       : 'border-slate-100 hover:bg-slate-50/50'
-                                 }`}
-                              >
-                                 <span className="text-xs font-bold text-slate-700">Loose {selectedMedForQty.looseUnit || 'Tablet'}</span>
-                                 <span className="text-[10px] text-slate-500 font-mono mt-1">₹{(selectedMedForQty.price / selectedMedForQty.packingRatio).toFixed(2)} per Unit</span>
-                                 <span className="text-[9px] text-amber-600 font-black mt-1.5 uppercase tracking-wider">Custom loose quantity</span>
-                                 {modalQtyMode === 'loose' && (
-                                    <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center text-[8px] font-black">✓</span>
-                                 )}
-                              </button>
-                           </div>
-                         )}
+                            <button
+                               type="button"
+                               onClick={() => {
+                                  setModalQtyMode('loose');
+                                  setModalChosenQty(1);
+                               }}
+                               className={`flex flex-col p-3.5 rounded-2xl border text-left transition-all relative overflow-hidden ${
+                                  modalQtyMode === 'loose'
+                                     ? 'border-amber-500 bg-amber-500/5 ring-2 ring-amber-500/10'
+                                     : 'border-slate-100 hover:bg-slate-50/50'
+                               }`}
+                            >
+                               <span className="text-xs font-bold text-slate-700">Loose {selectedMedForQty.looseUnit || 'Tablet'}</span>
+                               <span className="text-[10px] text-slate-500 font-mono mt-1">₹{(selectedMedForQty.price / selectedMedForQty.packingRatio).toFixed(2)} per Unit</span>
+                               <span className="text-[9px] text-amber-600 font-black mt-1.5 uppercase tracking-wider">No full strip required</span>
+                               {modalQtyMode === 'loose' && (
+                                  <span className="absolute top-2 right-2 w-4 h-4 rounded-full bg-amber-500 text-white flex items-center justify-center text-[8px] font-black">✓</span>
+                               )}
+                            </button>
+                         </div>
                       </div>
                    ) : null}
 
@@ -1745,7 +1651,7 @@ function PharmacyBilling() {
                             ₹{((modalQtyMode === 'full' ? selectedMedForQty.price : (selectedMedForQty.price / (selectedMedForQty.packingRatio || 1))) * modalChosenQty).toFixed(2)}
                          </p>
                          <p className="text-[8px] text-indigo-500 mt-1 font-bold uppercase tracking-tighter">
-                            Deducts {modalQtyMode === 'full' ? (modalChosenQty * (selectedMedForQty.packingRatio || 1)) : modalChosenQty} loose units
+                            Deducts {modalQtyMode === 'full' ? (modalChosenQty * (selectedMedForQty.packingRatio || 1)) : modalChosenQty} {(selectedMedForQty.packingRatio || 1) > 1 ? (selectedMedForQty.looseUnit || 'loose unit') : (selectedMedForQty.sellingUnit || 'unit')}(s)
                          </p>
                       </div>
                    </div>
@@ -1878,7 +1784,11 @@ function PharmacyBilling() {
                 </div>
                 <div className="text-right">
                   <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
-                    {(saleReceiptForPrint.saleType || 'Retail') === 'Hospital' ? 'HOSPITAL OPD/IPD CASH MEMO' : 'PHUTKAR (LOOSE) CASH MEMO'}
+                    {saleReceiptForPrint.saleType === 'IPD'
+                      ? 'IPD PHARMACY CASH MEMO'
+                      : saleReceiptForPrint.saleType === 'OPD'
+                        ? 'OPD PHARMACY CASH MEMO'
+                        : 'OPD / IPD PHARMACY CASH MEMO'}
                   </span>
                   <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo || saleReceiptForPrint.id}</p>
                 </div>
@@ -2018,7 +1928,7 @@ function SalesRegister() {
   const settings = getHospitalSettings();
   const [saleReceiptForPrint, setSaleReceiptForPrint] = useState<any | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
-  const [saleModeFilter, setSaleModeFilter] = useState<'All' | 'Retail' | 'Hospital'>('All');
+  const [patientTypeFilter, setPatientTypeFilter] = useState<'All' | 'OPD' | 'IPD'>('All');
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [allSales, setAllSales] = useState(() => getPharmacySales());
@@ -2029,9 +1939,15 @@ function SalesRegister() {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
+  const getSalePatientCategory = (s: any): 'OPD' | 'IPD' => {
+    const patientStr = String(s.patient || s.patientName || '');
+    if (s.saleType === 'IPD' || patientStr.includes('[IPD')) return 'IPD';
+    return 'OPD';
+  };
+
   const filteredSales = allSales.filter((s: any) => {
-    const modeValue = (s.saleType || ((s.patient || '').includes('Hospital') ? 'Hospital' : 'Retail'));
-    if (saleModeFilter !== 'All' && modeValue !== saleModeFilter) return false;
+    const category = getSalePatientCategory(s);
+    if (patientTypeFilter !== 'All' && category !== patientTypeFilter) return false;
     const matchesSearch =
       (s.patient || s.patientName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
       (s.billNo || s.id || '').toLowerCase().includes(searchTerm.toLowerCase());
@@ -2058,10 +1974,10 @@ function SalesRegister() {
   const digitalSalesAmount = Math.max(0, totalSalesAmount - cashSalesAmount);
 
   const handleExportPharmacyCSV = () => {
-    const headers = ['Bill No', 'Mode', 'Date', 'Time', 'Patient', 'Doctor', 'Items', 'Discount', 'Total', 'Payment Mode', 'Status'];
+    const headers = ['Bill No', 'Patient Type', 'Date', 'Time', 'Patient', 'Doctor', 'Items', 'Discount', 'Total', 'Payment Mode', 'Status'];
     const rows = filteredSales.map((s: any) => [
       s.billNo || s.id,
-      s.saleType === 'Hospital' ? 'Hospital OPD/IPD' : 'Phutkar (Loose)',
+      getSalePatientCategory(s) === 'IPD' ? 'IPD Patient' : 'OPD Patient',
       s.date || '',
       s.time || '',
       (s.patient || s.patientName || '').replace(/,/g, ' '),
@@ -2093,13 +2009,13 @@ function SalesRegister() {
         </div>
         <div className="flex flex-wrap gap-2 items-center">
           <select
-            value={saleModeFilter}
-            onChange={(e) => setSaleModeFilter(e.target.value as 'All' | 'Retail' | 'Hospital')}
+            value={patientTypeFilter}
+            onChange={(e) => setPatientTypeFilter(e.target.value as 'All' | 'OPD' | 'IPD')}
             className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none"
           >
-            <option value="All">All Sale Modes</option>
-            <option value="Retail">Phutkar (Loose)</option>
-            <option value="Hospital">Hospital OPD / IPD</option>
+            <option value="All">All Patients (OPD & IPD)</option>
+            <option value="OPD">OPD Patients</option>
+            <option value="IPD">IPD Patients</option>
           </select>
           <div className="flex bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
              <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="p-2 text-xs bg-transparent outline-none border-r border-slate-200" />
@@ -2171,7 +2087,7 @@ function SalesRegister() {
               const salePayment = sale.payment || sale.paymentMode || 'Cash';
               const saleItemsCount = sale.items ?? sale.itemsCount ?? (sale.cartItems?.length || 1);
               const saleTotal = Number(sale.total ?? sale.totalAmount ?? 0);
-              const isHospitalMode = sale.saleType === 'Hospital' || salePatient.includes('Hospital');
+              const isIPD = getSalePatientCategory(sale) === 'IPD';
               return (
               <tr key={saleBillNo + idx} onClick={() => setSaleReceiptForPrint(sale)} className="hover:bg-slate-50/50 transition-colors group cursor-pointer">
                 <td className="px-6 py-4">
@@ -2181,8 +2097,8 @@ function SalesRegister() {
                 <td className="px-4 py-4">
                   <p className="font-bold text-slate-700">{salePatient}</p>
                   <p className="text-slate-400 flex items-center gap-1.5 uppercase text-[9px] font-bold tracking-wider mt-0.5">
-                     <span className={`px-1.5 py-0.5 rounded ${isHospitalMode ? 'bg-indigo-50 text-indigo-700' : 'bg-amber-50 text-amber-700'}`}>
-                       {isHospitalMode ? 'Hospital OPD/IPD' : 'Phutkar (Loose)'}
+                     <span className={`px-1.5 py-0.5 rounded ${isIPD ? 'bg-indigo-50 text-indigo-700' : 'bg-sky-50 text-sky-700'}`}>
+                       {isIPD ? 'IPD Patient' : 'OPD Patient'}
                      </span>
                      <span>{sale.status || 'Completed'}</span>
                   </p>
@@ -2252,7 +2168,11 @@ function SalesRegister() {
                 </div>
                 <div className="text-right">
                   <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
-                    {(saleReceiptForPrint.saleType || 'Retail') === 'Hospital' ? 'HOSPITAL OPD/IPD CASH MEMO' : 'PHUTKAR (LOOSE) CASH MEMO'}
+                    {saleReceiptForPrint.saleType === 'IPD'
+                      ? 'IPD PHARMACY CASH MEMO'
+                      : saleReceiptForPrint.saleType === 'OPD'
+                        ? 'OPD PHARMACY CASH MEMO'
+                        : 'OPD / IPD PHARMACY CASH MEMO'}
                   </span>
                   <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo || saleReceiptForPrint.id}</p>
                 </div>
