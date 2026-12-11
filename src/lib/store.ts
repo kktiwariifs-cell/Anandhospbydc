@@ -185,24 +185,35 @@ export const syncAllDataWithSupabase = async () => {
     // 9. Sync Pharmacy Sales
     const { data: pharmSalesData } = await supabase.from('pharmacy_sales').select('*').order('created_at', { ascending: false });
     if (pharmSalesData && pharmSalesData.length > 0) {
-      const formattedPharmSales = pharmSalesData.map(s => ({
-        id: s.id,
-        billNo: s.bill_no,
-        patientName: s.patient_name,
-        patientId: s.patient_id,
-        doctor: s.doctor,
-        prescriptionId: s.prescription_id,
-        saleType: s.sale_type,
-        date: s.date,
-        time: s.time,
-        itemsCount: Number(s.items_count || 0),
-        subtotal: Number(s.subtotal || 0),
-        discount: Number(s.discount || 0),
-        totalAmount: Number(s.total_amount || 0),
-        paymentMode: s.payment_mode,
-        status: s.status,
-        cartItems: s.cart_items || []
-      }));
+      const formattedPharmSales = pharmSalesData.map(s => {
+        const billNo = s.bill_no || s.id;
+        const patientName = s.patient_name || 'Walk-in Patient';
+        const itemsCount = Number(s.items_count || (Array.isArray(s.cart_items) ? s.cart_items.length : 1));
+        const totalAmount = Number(s.total_amount || 0);
+        const paymentMode = s.payment_mode || 'Cash';
+        return {
+          id: s.id,
+          billNo,
+          patient: patientName,
+          patientName,
+          patientId: s.patient_id,
+          doctor: s.doctor,
+          prescriptionId: s.prescription_id,
+          saleType: s.sale_type,
+          date: s.date,
+          time: s.time,
+          items: itemsCount,
+          itemsCount,
+          subtotal: Number(s.subtotal || totalAmount),
+          discount: Number(s.discount || 0),
+          total: totalAmount,
+          totalAmount,
+          payment: paymentMode,
+          paymentMode,
+          status: s.status || 'Completed',
+          cartItems: Array.isArray(s.cart_items) ? s.cart_items : []
+        };
+      });
       localStorage.setItem('pharmacy_sales', JSON.stringify(formattedPharmSales));
     }
 
@@ -519,44 +530,79 @@ export const deleteBill = async (id: string) => {
 };
 
 // --- Pharmacy Sales Store ---
+export const normalizePharmacySale = (s: any) => {
+  if (!s) return s;
+  const billNo = s.billNo || s.bill_no || s.id || `PH-${Date.now().toString().slice(-6)}`;
+  const patientName = s.patient || s.patientName || s.patient_name || 'Walk-in Patient';
+  const cartItems = Array.isArray(s.cartItems) ? s.cartItems : (Array.isArray(s.cart_items) ? s.cart_items : []);
+  const itemsCount = Number(s.items ?? s.itemsCount ?? s.items_count ?? (cartItems.length || 1));
+  const totalAmount = Number(s.total ?? s.totalAmount ?? s.total_amount ?? 0);
+  const paymentMode = s.payment || s.paymentMode || s.payment_mode || 'Cash';
+  return {
+    ...s,
+    id: s.id || billNo,
+    billNo,
+    patient: patientName,
+    patientName,
+    items: itemsCount,
+    itemsCount,
+    total: totalAmount,
+    totalAmount,
+    subtotal: Number(s.subtotal ?? totalAmount),
+    discount: Number(s.discount ?? 0),
+    payment: paymentMode,
+    paymentMode,
+    status: s.status || 'Completed',
+    cartItems,
+  };
+};
+
 export const getPharmacySales = () => {
   const saved = localStorage.getItem('pharmacy_sales');
-  if (saved) return JSON.parse(saved);
+  if (saved) {
+    try {
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? parsed.map(normalizePharmacySale) : [];
+    } catch {
+      return [];
+    }
+  }
   return [];
 };
 
 export const savePharmacySale = async (sale: any) => {
+  const normalizedSale = normalizePharmacySale(sale);
   const sales = getPharmacySales();
-  const idx = sales.findIndex((s: any) => s.id === sale.id);
+  const idx = sales.findIndex((s: any) => s.id === normalizedSale.id || s.billNo === normalizedSale.billNo);
   if (idx >= 0) {
-    sales[idx] = { ...sales[idx], ...sale };
+    sales[idx] = { ...sales[idx], ...normalizedSale };
   } else {
-    sales.unshift(sale);
+    sales.unshift(normalizedSale);
   }
   localStorage.setItem('pharmacy_sales', JSON.stringify(sales));
-  if (sale.cartItems) {
-    deductPharmacyStock(sale.cartItems);
+  if (normalizedSale.cartItems && normalizedSale.cartItems.length > 0) {
+    deductPharmacyStock(normalizedSale.cartItems);
   }
   window.dispatchEvent(new Event('storage'));
 
   try {
     const payload = {
-      id: sale.id || `PH-${Date.now()}`,
-      bill_no: sale.billNo || sale.id || `BILL-${Date.now()}`,
-      patient_name: sale.patientName || sale.patient || 'Walk-in Patient',
-      patient_id: sale.patientId || null,
-      doctor: sale.doctor || null,
-      prescription_id: sale.prescriptionId || null,
-      sale_type: sale.saleType || 'Retail',
-      date: sale.date || new Date().toISOString().split('T')[0],
-      time: sale.time || new Date().toLocaleTimeString(),
-      items_count: sale.itemsCount || (sale.cartItems?.length || 1),
-      subtotal: sale.subtotal || sale.totalAmount || 0,
-      discount: sale.discount || 0,
-      total_amount: sale.totalAmount || 0,
-      payment_mode: sale.paymentMode || 'Cash',
-      status: sale.status || 'Completed',
-      cart_items: sale.cartItems || []
+      id: normalizedSale.id,
+      bill_no: normalizedSale.billNo,
+      patient_name: normalizedSale.patientName,
+      patient_id: normalizedSale.patientId || null,
+      doctor: normalizedSale.doctor || null,
+      prescription_id: normalizedSale.prescriptionId || null,
+      sale_type: normalizedSale.saleType || 'Retail',
+      date: normalizedSale.date || new Date().toISOString().split('T')[0],
+      time: normalizedSale.time || new Date().toLocaleTimeString(),
+      items_count: normalizedSale.itemsCount,
+      subtotal: normalizedSale.subtotal,
+      discount: normalizedSale.discount,
+      total_amount: normalizedSale.totalAmount,
+      payment_mode: normalizedSale.paymentMode,
+      status: normalizedSale.status,
+      cart_items: normalizedSale.cartItems
     };
     await supabase.from('pharmacy_sales').upsert(payload);
   } catch (err) {

@@ -925,7 +925,7 @@ function Discharge() {
   const settings = getHospitalSettings();
 
   return (
-    <div className="p-8 space-y-8 print:p-0">
+    <div className="p-8 space-y-8 print:p-0 print-content">
       {/* Printable Hospital Header */}
       <div className="hidden print:block text-center border-b-2 border-slate-900 pb-4 mb-6">
         {settings.logoUrl && (
@@ -938,17 +938,17 @@ function Discharge() {
       </div>
 
       <div className="max-w-2xl mx-auto space-y-8">
-        <div className="text-center">
+        <div className="text-center print:hidden">
            <h3 className="text-2xl font-bold text-slate-800">Initiate Inpatient Discharge Protocol</h3>
            <p className="text-sm text-slate-500">Finalize clinical summary, discharge advice, and release bed</p>
         </div>
 
         <div className="space-y-4">
-           <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Select Patient for Discharge</label>
+           <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest print:hidden">Select Patient for Discharge</label>
            <select 
              value={selectedPatId}
              onChange={e => setSelectedPatId(e.target.value)}
-             className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm font-bold outline-none focus:bg-white focus:border-brand-primary"
+             className="w-full bg-slate-50 border border-slate-200 rounded-2xl p-4 text-sm font-bold outline-none focus:bg-white focus:border-brand-primary print:hidden"
            >
              {admissions.map(a => (
                <option key={a.id} value={a.id}>
@@ -959,6 +959,15 @@ function Discharge() {
                <option value="">No active admitted patients</option>
              )}
            </select>
+
+           {selectedAdm && (
+             <div className="hidden print:grid grid-cols-2 gap-3 p-4 border border-slate-300 rounded-xl text-xs mb-4">
+               <div><span className="font-bold text-slate-500">Patient:</span> <span className="font-black">{selectedAdm.patientName} ({selectedAdm.age}Y / {selectedAdm.gender})</span></div>
+               <div><span className="font-bold text-slate-500">Bed / Ward:</span> <span className="font-bold">{selectedAdm.bedNo} ({selectedAdm.wardName})</span></div>
+               <div><span className="font-bold text-slate-500">Consulting Doctor:</span> <span className="font-bold">{selectedAdm.doctor}</span></div>
+               <div><span className="font-bold text-slate-500">Admission Date:</span> <span className="font-mono">{selectedAdm.admissionDate}</span></div>
+             </div>
+           )}
 
            <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100 space-y-6">
               <div className="grid grid-cols-2 gap-6">
@@ -1006,7 +1015,7 @@ function Discharge() {
            </div>
         </div>
 
-        <div className="flex gap-4">
+        <div className="flex gap-4 print:hidden">
            <button 
              onClick={() => window.print()}
              className="flex-1 py-4 bg-slate-100 text-slate-700 hover:bg-slate-200 rounded-2xl font-bold transition-all"

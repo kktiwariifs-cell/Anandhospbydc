@@ -345,12 +345,12 @@ function OPDBilling() {
 
 function OPDFeeReceiptModal({ receipt, hospitalSettings, onClose }: { receipt: any; hospitalSettings: any; onClose: () => void }) {
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div className="print-modal-root fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <motion.div
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200"
+        className="print-content bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 print:shadow-none print:border-none print:rounded-none"
       >
         <div className="border-2 border-slate-800 p-5 rounded-2xl bg-white text-slate-900">
           <div className="text-center border-b-2 border-slate-800 pb-3 mb-4 flex flex-col items-center">

@@ -96,8 +96,8 @@ function SalesRegister() {
   };
 
   const filteredSales = allSales.filter(s => 
-    s.patient.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    s.id.toLowerCase().includes(searchTerm.toLowerCase())
+    (s.patient || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+    (s.id || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
 
   return (
@@ -188,134 +188,144 @@ function SalesRegister() {
       {/* Optical Printable Receipt Modal */}
       <AnimatePresence>
         {selectedOpticalBillForPrint && (
-          <motion.div 
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
-          >
-            <motion.div 
-              initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
-            >
-              {/* Receipt Header */}
-              <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
-                <div className="flex items-center gap-3">
-                  {settings.logoUrl ? (
-                    <img src={settings.logoUrl} alt="Hospital Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
-                  ) : (
-                    <div className="w-10 h-10 bg-brand-primary/20 rounded-2xl flex items-center justify-center text-brand-secondary font-black text-xl border border-brand-primary/30 print:hidden shrink-0">
-                      OPT
-                    </div>
-                  )}
-                  <div>
-                    <h3 className="font-bold text-lg tracking-tight font-display">{settings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">Reg No: {settings.registrationId || 'OPT-2024-889'} | Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <span className="px-3 py-1 bg-brand-primary/20 text-brand-secondary border border-brand-primary/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
-                    OPTICAL CASH MEMO
-                  </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{selectedOpticalBillForPrint.id}</p>
-                </div>
-              </div>
-
-              {/* Info Grid */}
-              <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{selectedOpticalBillForPrint.patient}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Category / Type</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedOpticalBillForPrint.treatment || 'Spectacles & Frames'}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{selectedOpticalBillForPrint.date} {selectedOpticalBillForPrint.time || ''}</p>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Mode</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{selectedOpticalBillForPrint.payment || 'Cash'}</p>
-                </div>
-              </div>
-
-              {/* Items Table */}
-              <div className="p-6">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] text-left">
-                      <th className="pb-2">#</th>
-                      <th className="pb-2">Item Description</th>
-                      <th className="pb-2 text-center">Qty</th>
-                      <th className="pb-2 text-right">Amount (₹)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {selectedOpticalBillForPrint.cartItems ? (
-                      selectedOpticalBillForPrint.cartItems.map((item: any, idx: number) => (
-                        <tr key={idx} className="py-2">
-                          <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="py-2 font-bold text-slate-800">{item.name} ({item.type})</td>
-                          <td className="py-2 text-center font-mono">{item.qty}</td>
-                          <td className="py-2 text-right font-mono font-bold text-slate-900">₹{(item.total || item.price || 0).toFixed(2)}</td>
-                        </tr>
-                      ))
-                    ) : (
-                      <tr>
-                        <td className="py-2 text-slate-400 font-bold">1</td>
-                        <td className="py-2 font-bold text-slate-800">{selectedOpticalBillForPrint.treatment || 'Optical Eyewear Item'}</td>
-                        <td className="py-2 text-center font-mono">{selectedOpticalBillForPrint.items || 1}</td>
-                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{(selectedOpticalBillForPrint.amount || 0).toLocaleString()}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </table>
-
-                {/* Total Summary */}
-                <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
-                  <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
-                    <span>Total Paid Amount:</span>
-                    <span className="font-mono text-brand-primary text-lg">₹{(selectedOpticalBillForPrint.amount || 0).toLocaleString()}.00</span>
-                  </div>
-                </div>
-
-                {/* Print Footer */}
-                <div className="mt-8 pt-6 border-t border-dashed border-slate-200 flex items-end justify-between text-[11px] text-slate-400">
-                  <div>
-                    <p className="font-bold text-slate-600">Computer Generated Optical Receipt</p>
-                    <p>Clear vision ahead! Thank you for choosing us.</p>
-                  </div>
-                  <div className="text-center border-t border-slate-300 pt-2 w-36">
-                    <span className="font-bold text-slate-700 block">Optician Sign</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Actions */}
-              <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 print:hidden">
-                <button 
-                  onClick={() => {
-                    window.focus();
-                    window.print();
-                  }}
-                  className="px-5 py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs hover:bg-black transition-all flex items-center gap-2 shadow-md"
-                >
-                  <ICONS.Reports size={14} />
-                  Print Optical Receipt
-                </button>
-                <button 
-                  onClick={() => setSelectedOpticalBillForPrint(null)}
-                  className="px-5 py-2.5 bg-brand-primary text-white font-bold rounded-xl text-xs hover:bg-brand-secondary transition-all"
-                >
-                  Close
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
+          <OpticalReceiptModal
+            bill={selectedOpticalBillForPrint}
+            settings={settings}
+            onClose={() => setSelectedOpticalBillForPrint(null)}
+          />
         )}
       </AnimatePresence>
     </div>
+  );
+}
+
+function OpticalReceiptModal({ bill, settings, onClose }: { bill: any; settings: any; onClose: () => void }) {
+  return (
+    <motion.div 
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+      className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <motion.div 
+        initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
+        className="print-content bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
+      >
+        {/* Receipt Header */}
+        <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
+          <div className="flex items-center gap-3">
+            {settings.logoUrl ? (
+              <img src={settings.logoUrl} alt="Hospital Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
+            ) : (
+              <div className="w-10 h-10 bg-brand-primary/20 rounded-2xl flex items-center justify-center text-brand-secondary font-black text-xl border border-brand-primary/30 print:hidden shrink-0">
+                OPT
+              </div>
+            )}
+            <div>
+              <h3 className="font-bold text-lg tracking-tight font-display">{settings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
+              <p className="text-[10px] text-slate-300 print:text-slate-600">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+              <p className="text-[10px] text-slate-300 print:text-slate-600">Reg No: {settings.registrationId || 'OPT-2024-889'} | Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <span className="px-3 py-1 bg-brand-primary/20 text-brand-secondary border border-brand-primary/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
+              OPTICAL CASH MEMO
+            </span>
+            <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{bill.id}</p>
+          </div>
+        </div>
+
+        {/* Info Grid */}
+        <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
+            <p className="font-bold text-slate-800 text-sm mt-0.5">{bill.patient}</p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase block">Category / Type</span>
+            <p className="font-bold text-slate-800 mt-0.5">{bill.treatment || 'Spectacles & Frames'}</p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase block">Date & Time</span>
+            <p className="font-bold text-slate-800 mt-0.5">{bill.date} {bill.time || ''}</p>
+          </div>
+          <div>
+            <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Mode</span>
+            <p className="font-bold text-emerald-600 mt-0.5">{bill.payment || 'Cash'}</p>
+          </div>
+        </div>
+
+        {/* Items Table */}
+        <div className="p-6">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] text-left">
+                <th className="pb-2">#</th>
+                <th className="pb-2">Item Description</th>
+                <th className="pb-2 text-center">Qty</th>
+                <th className="pb-2 text-right">Amount (₹)</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
+              {bill.cartItems ? (
+                bill.cartItems.map((item: any, idx: number) => (
+                  <tr key={idx} className="py-2">
+                    <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
+                    <td className="py-2 font-bold text-slate-800">{item.name} ({item.type})</td>
+                    <td className="py-2 text-center font-mono">{item.qty}</td>
+                    <td className="py-2 text-right font-mono font-bold text-slate-900">₹{(item.total || item.price || 0).toFixed(2)}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td className="py-2 text-slate-400 font-bold">1</td>
+                  <td className="py-2 font-bold text-slate-800">{bill.treatment || 'Optical Eyewear Item'}</td>
+                  <td className="py-2 text-center font-mono">{bill.items || 1}</td>
+                  <td className="py-2 text-right font-mono font-bold text-slate-900">₹{(bill.amount || 0).toLocaleString()}</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+
+          {/* Total Summary */}
+          <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
+            <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
+              <span>Total Paid Amount:</span>
+              <span className="font-mono text-brand-primary text-lg">₹{(bill.amount || 0).toLocaleString()}.00</span>
+            </div>
+          </div>
+
+          {/* Print Footer */}
+          <div className="mt-8 pt-6 border-t border-dashed border-slate-200 flex items-end justify-between text-[11px] text-slate-400">
+            <div>
+              <p className="font-bold text-slate-600">Computer Generated Optical Receipt</p>
+              <p>Clear vision ahead! Thank you for choosing us.</p>
+            </div>
+            <div className="text-center border-t border-slate-300 pt-2 w-36">
+              <span className="font-bold text-slate-700 block">Optician Sign</span>
+            </div>
+          </div>
+        </div>
+
+        {/* Actions */}
+        <div className="p-4 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-3 print:hidden">
+          <button 
+            onClick={() => {
+              window.focus();
+              window.print();
+            }}
+            className="px-5 py-2.5 bg-slate-800 text-white font-bold rounded-xl text-xs hover:bg-black transition-all flex items-center gap-2 shadow-md"
+          >
+            <ICONS.Reports size={14} />
+            Print Optical Receipt
+          </button>
+          <button 
+            onClick={onClose}
+            className="px-5 py-2.5 bg-brand-primary text-white font-bold rounded-xl text-xs hover:bg-brand-secondary transition-all"
+          >
+            Close
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
@@ -619,6 +629,17 @@ function OpticalBilling() {
               </div>
             </motion.div>
           </div>
+        )}
+      </AnimatePresence>
+
+      {/* Optical Checkout Printable Receipt Modal */}
+      <AnimatePresence>
+        {selectedOpticalBillForPrint && (
+          <OpticalReceiptModal
+            bill={selectedOpticalBillForPrint}
+            settings={settings}
+            onClose={() => setSelectedOpticalBillForPrint(null)}
+          />
         )}
       </AnimatePresence>
     </div>

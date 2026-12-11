@@ -854,6 +854,7 @@ function PharmacyBilling() {
   // Billing Category Segment
   const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
   const [billingMode, setBillingMode] = useState<'retail' | 'hospital'>('retail');
+  const [paymentOption, setPaymentOption] = useState('Cash Collection');
   const [prescriptionID, setPrescriptionID] = useState('');
   const [prescribingDoctor, setPrescribingDoctor] = useState(() => getDoctors()[0]?.name || '');
 
@@ -980,28 +981,53 @@ function PharmacyBilling() {
     const pType = getPatientTypeBadge(selectedPatient);
     const saleTag = billingMode === 'retail' ? 'Phutkar Retail Sale' : 'Hospital OPD/IPD Sale';
     const patientLabel = `${selectedPatient.name} (#PAT-00${selectedPatient.id}) [${pType} Patient - ${saleTag}]`;
+    const paymentMode =
+      paymentOption === 'Cash Collection'
+        ? 'Cash'
+        : paymentOption === 'Bank / Online UPI'
+          ? 'UPI / Online'
+          : 'Card';
+    const billNo = `PH-${Date.now().toString().slice(-6)}`;
 
     const newSale = {
-      billNo: `PH-${Date.now().toString().slice(-6)}`,
+      id: billNo,
+      billNo,
+      patientId: String(selectedPatient.id),
       patient: patientLabel,
+      patientName: patientLabel,
       phone: selectedPatient.mobile || 'N/A',
       doctor: prescribingDoctor || selectedPatient.doctor || doctorsList[0]?.name || 'Duty Doctor',
+      prescriptionId: prescriptionID || undefined,
+      saleType: billingMode === 'retail' ? 'Retail' : 'Hospital',
       date: new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }),
       time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
       items: cart.length,
+      itemsCount: cart.length,
+      subtotal,
+      discount,
       total: finalTotal,
-      discount: discount,
-      payment: 'Cash',
+      totalAmount: finalTotal,
+      payment: paymentMode,
+      paymentMode,
       status: 'Completed',
-      cartItems: cart.map(i => ({
-        name: i.name,
-        qty: i.saleType === 'full' ? (i.qty * (i.packingRatio || 1)) : i.qty
-      }))
+      cartItems: cart.map(i => {
+        const rate = i.saleType === 'full' ? i.price : (i.price / (i.packingRatio || 1));
+        return {
+          name: i.name,
+          qty: i.saleType === 'full' ? (i.qty * (i.packingRatio || 1)) : i.qty,
+          billedQty: i.qty,
+          unitLabel: i.saleType === 'full' ? (i.sellingUnit || 'Strip') : (i.looseUnit || 'Tablet'),
+          rate: Number(rate.toFixed(2)),
+          total: Number(i.total.toFixed(2)),
+        };
+      })
     };
 
     savePharmacySale(newSale);
     setCart([]);
     setDiscount(0);
+    setPrescriptionID('');
+    setPaymentOption('Cash Collection');
     setSelectedPatient(null);
     setPatientSearchInput('');
     setSaleReceiptForPrint(newSale);
@@ -1349,10 +1375,14 @@ function PharmacyBilling() {
             <div className="space-y-4">
                <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Payment Option</label>
-                  <select className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-600 outline-none">
-                     <option>Cash Collection</option>
-                     <option>Bank / Online UPI</option>
-                     <option>Card Payment</option>
+                  <select
+                    value={paymentOption}
+                    onChange={(e) => setPaymentOption(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm font-bold text-slate-600 outline-none"
+                  >
+                     <option value="Cash Collection">Cash Collection</option>
+                     <option value="Bank / Online UPI">Bank / Online UPI</option>
+                     <option value="Card Payment">Card Payment</option>
                   </select>
                </div>
                <button 
@@ -1638,11 +1668,11 @@ function PharmacyBilling() {
         {saleReceiptForPrint && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+            className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div 
               initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
+              className="print-content bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
             >
               {/* Receipt Header */}
               <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
@@ -1664,7 +1694,7 @@ function PharmacyBilling() {
                   <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
                     PHARMACY CASH MEMO
                   </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo}</p>
+                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo || saleReceiptForPrint.id}</p>
                 </div>
               </div>
 
@@ -1672,7 +1702,7 @@ function PharmacyBilling() {
               <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient}</p>
+                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient || saleReceiptForPrint.patientName}</p>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
@@ -1684,7 +1714,7 @@ function PharmacyBilling() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Method</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || 'Cash'}</p>
+                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || saleReceiptForPrint.paymentMode || 'Cash'}</p>
                 </div>
               </div>
 
@@ -1700,23 +1730,30 @@ function PharmacyBilling() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {saleReceiptForPrint.cartItems ? (
-                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => (
-                        <tr key={idx} className="py-2">
-                          <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="py-2 font-bold text-slate-800">{item.name}</td>
-                          <td className="py-2 text-center font-mono">{item.qty}</td>
-                          <td className="py-2 text-right font-mono font-bold text-slate-900">
-                            ₹{(saleReceiptForPrint.total / (saleReceiptForPrint.items || 1)).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
+                    {saleReceiptForPrint.cartItems && saleReceiptForPrint.cartItems.length > 0 ? (
+                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => {
+                        const netTotal = Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0);
+                        const count = Number(saleReceiptForPrint.items ?? saleReceiptForPrint.itemsCount ?? saleReceiptForPrint.cartItems.length) || 1;
+                        const lineAmount = Number(item.total ?? (netTotal / count));
+                        return (
+                          <tr key={idx} className="py-2">
+                            <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
+                            <td className="py-2 font-bold text-slate-800">{item.name}</td>
+                            <td className="py-2 text-center font-mono">
+                              {item.billedQty ?? item.qty}{item.unitLabel ? ` ${item.unitLabel}` : ''}
+                            </td>
+                            <td className="py-2 text-right font-mono font-bold text-slate-900">
+                              ₹{lineAmount.toFixed(2)}
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td className="py-2 text-slate-400 font-bold">1</td>
                         <td className="py-2 font-bold text-slate-800">Pharmacy Medicines Bulk Order</td>
-                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items}</td>
-                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{saleReceiptForPrint.total?.toLocaleString()}</td>
+                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items ?? saleReceiptForPrint.itemsCount ?? 1}</td>
+                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}</td>
                       </tr>
                     )}
                   </tbody>
@@ -1724,7 +1761,7 @@ function PharmacyBilling() {
 
                 {/* Total Summary */}
                 <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
-                  {saleReceiptForPrint.discount > 0 && (
+                  {Number(saleReceiptForPrint.discount || 0) > 0 && (
                     <div className="flex justify-between text-emerald-600 font-medium">
                       <span>Discount Concession:</span>
                       <span className="font-mono font-bold">- ₹{saleReceiptForPrint.discount}</span>
@@ -1732,7 +1769,7 @@ function PharmacyBilling() {
                   )}
                   <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
                     <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{saleReceiptForPrint.total?.toLocaleString()}.00</span>
+                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}.00</span>
                   </div>
                 </div>
 
@@ -1788,9 +1825,41 @@ function SalesRegister() {
   }, []);
 
   const filteredSales = allSales.filter((s: any) => 
-    s.patient.toLowerCase().includes(searchTerm.toLowerCase()) || 
-    s.billNo.toLowerCase().includes(searchTerm.toLowerCase())
+    (s.patient || s.patientName || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
+    (s.billNo || s.id || '').toLowerCase().includes(searchTerm.toLowerCase())
   );
+
+  const totalSalesAmount = allSales.reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
+  const cashSalesAmount = allSales
+    .filter((s: any) => (s.payment || s.paymentMode || 'Cash').toLowerCase().includes('cash'))
+    .reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
+  const digitalSalesAmount = Math.max(0, totalSalesAmount - cashSalesAmount);
+
+  const handleExportPharmacyCSV = () => {
+    const headers = ['Bill No', 'Date', 'Time', 'Patient', 'Doctor', 'Items', 'Discount', 'Total', 'Payment Mode', 'Status'];
+    const rows = filteredSales.map((s: any) => [
+      s.billNo || s.id,
+      s.date || '',
+      s.time || '',
+      (s.patient || s.patientName || '').replace(/,/g, ' '),
+      (s.doctor || '').replace(/,/g, ' '),
+      s.items ?? s.itemsCount ?? 1,
+      s.discount ?? 0,
+      Number(s.total ?? s.totalAmount ?? 0).toFixed(2),
+      s.payment || s.paymentMode || 'Cash',
+      s.status || 'Completed'
+    ]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `pharmacy_sales_register_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
 
   return (
     <div className="p-8">
@@ -1813,29 +1882,32 @@ function SalesRegister() {
                onChange={(e) => setSearchTerm(e.target.value)}
              />
           </div>
-          <button className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold shadow-lg shadow-slate-900/10 flex items-center gap-2">
+          <button
+            onClick={handleExportPharmacyCSV}
+            className="px-4 py-2 bg-slate-800 text-white rounded-xl text-xs font-bold shadow-lg shadow-slate-900/10 flex items-center gap-2 hover:bg-black transition-all"
+          >
             <ICONS.Reports size={14} />
             Export GST Report
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
          <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
-            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Today's Sales</p>
-            <p className="text-2xl font-black text-slate-800">₹ 2,694.80</p>
+            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Pharmacy Sales</p>
+            <p className="text-2xl font-black text-slate-800">₹ {totalSalesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
          </div>
          <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Bills</p>
-            <p className="text-2xl font-black text-slate-800">32</p>
+            <p className="text-2xl font-black text-slate-800">{allSales.length}</p>
          </div>
          <div className="p-6 bg-brand-primary/5 rounded-3xl border border-brand-primary/10">
             <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest mb-1">Cash Collection</p>
-            <p className="text-2xl font-black text-brand-primary">₹ 1,450.80</p>
+            <p className="text-2xl font-black text-brand-primary">₹ {cashSalesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
          </div>
          <div className="p-6 bg-green-50 rounded-3xl border border-green-100">
             <p className="text-[10px] font-black text-green-600 uppercase tracking-widest mb-1">Digital (UPI/Card)</p>
-            <p className="text-2xl font-black text-green-600">₹ 1,244.00</p>
+            <p className="text-2xl font-black text-green-600">₹ {digitalSalesAmount.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
          </div>
       </div>
 
@@ -1852,43 +1924,57 @@ function SalesRegister() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50 text-[11px]">
-            {filteredSales.map((sale) => (
-              <tr key={sale.billNo} className="hover:bg-slate-50/50 transition-colors group">
+            {filteredSales.map((sale: any, idx: number) => {
+              const saleBillNo = sale.billNo || sale.id || `PH-${idx}`;
+              const salePatient = sale.patient || sale.patientName || 'Walk-in Patient';
+              const salePayment = sale.payment || sale.paymentMode || 'Cash';
+              const saleItemsCount = sale.items ?? sale.itemsCount ?? (sale.cartItems?.length || 1);
+              const saleTotal = Number(sale.total ?? sale.totalAmount ?? 0);
+              return (
+              <tr key={saleBillNo + idx} onClick={() => setSaleReceiptForPrint(sale)} className="hover:bg-slate-50/50 transition-colors group cursor-pointer">
                 <td className="px-6 py-4">
-                  <p className="font-bold text-slate-700">{sale.billNo}</p>
+                  <p className="font-bold text-slate-700">{saleBillNo}</p>
                   <p className="text-slate-400 mt-0.5">{sale.date} • {sale.time}</p>
                 </td>
                 <td className="px-4 py-4">
-                  <p className="font-bold text-slate-700">{sale.patient}</p>
+                  <p className="font-bold text-slate-700">{salePatient}</p>
                   <p className="text-slate-400 flex items-center gap-1 uppercase text-[9px] font-bold tracking-wider">
                      <span className="w-1.5 h-1.5 rounded-full bg-green-500"></span>
-                     {sale.status}
+                     {sale.status || 'Completed'}
                   </p>
                 </td>
                 <td className="px-4 py-4 text-center">
-                   <span className="px-2 py-1 bg-slate-100 rounded-lg font-bold text-slate-500">{sale.items} Items</span>
+                   <span className="px-2 py-1 bg-slate-100 rounded-lg font-bold text-slate-500">{saleItemsCount} Items</span>
                 </td>
                 <td className="px-4 py-4">
                    <span className={`px-2 py-1 rounded text-[9px] font-bold uppercase ${
-                      sale.payment === 'Cash' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'
-                   }`}>{sale.payment}</span>
+                      salePayment === 'Cash' ? 'bg-amber-50 text-amber-600' : 'bg-blue-50 text-blue-600'
+                   }`}>{salePayment}</span>
                 </td>
                 <td className="px-4 py-4 text-right">
-                  <p className="font-black text-slate-800">₹ {sale.total.toFixed(2)}</p>
-                  <p className="text-[9px] text-slate-400 italic">Disc: ₹{sale.discount}</p>
+                  <p className="font-black text-slate-800">₹ {saleTotal.toFixed(2)}</p>
+                  <p className="text-[9px] text-slate-400 italic">Disc: ₹{sale.discount || 0}</p>
                 </td>
-                <td className="px-6 py-4">
-                  <div className="flex justify-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button onClick={() => setSaleReceiptForPrint(sale)} className="p-2 text-slate-400 hover:text-brand-primary bg-white rounded-lg border border-slate-100 shadow-sm transition-all" title="View Detail">
+                <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
+                  <div className="flex justify-center gap-2">
+                    <button onClick={() => setSaleReceiptForPrint(sale)} className="p-2 text-slate-500 hover:text-brand-primary bg-white rounded-lg border border-slate-200 shadow-sm transition-all" title="View Detail">
                       <ICONS.Dashboard size={14} />
                     </button>
-                    <button onClick={() => setSaleReceiptForPrint(sale)} className="p-2 text-slate-400 hover:text-brand-primary bg-white rounded-lg border border-slate-100 shadow-sm transition-all" title="Print Duplicate Bill">
-                      <ICONS.Billing size={14} />
+                    <button onClick={() => setSaleReceiptForPrint(sale)} className="px-3 py-1.5 text-brand-primary bg-brand-primary/5 hover:bg-brand-primary hover:text-white rounded-lg border border-brand-primary/20 shadow-sm transition-all flex items-center gap-1 font-bold text-[10px]" title="Print Duplicate Bill">
+                      <ICONS.Billing size={13} /> Print
                     </button>
                   </div>
                 </td>
               </tr>
-            ))}
+              );
+            })}
+            {filteredSales.length === 0 && (
+              <tr>
+                <td colSpan={6} className="p-12 text-center text-slate-400 italic text-sm">
+                  No pharmacy bills found.
+                </td>
+              </tr>
+            )}
           </tbody>
         </table>
       </div>
@@ -1898,11 +1984,11 @@ function SalesRegister() {
         {saleReceiptForPrint && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+            className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div 
               initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
+              className="print-content bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
             >
               {/* Receipt Header */}
               <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
@@ -1924,7 +2010,7 @@ function SalesRegister() {
                   <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
                     PHARMACY CASH MEMO
                   </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo}</p>
+                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{saleReceiptForPrint.billNo || saleReceiptForPrint.id}</p>
                 </div>
               </div>
 
@@ -1932,7 +2018,7 @@ function SalesRegister() {
               <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient}</p>
+                  <p className="font-bold text-slate-800 text-sm mt-0.5">{saleReceiptForPrint.patient || saleReceiptForPrint.patientName}</p>
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Prescribing Doctor</span>
@@ -1944,7 +2030,7 @@ function SalesRegister() {
                 </div>
                 <div>
                   <span className="text-[10px] font-bold text-slate-400 uppercase block">Payment Method</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || 'Cash'}</p>
+                  <p className="font-bold text-emerald-600 mt-0.5">{saleReceiptForPrint.payment || saleReceiptForPrint.paymentMode || 'Cash'}</p>
                 </div>
               </div>
 
@@ -1960,23 +2046,30 @@ function SalesRegister() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-                    {saleReceiptForPrint.cartItems ? (
-                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => (
-                        <tr key={idx} className="py-2">
-                          <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
-                          <td className="py-2 font-bold text-slate-800">{item.name}</td>
-                          <td className="py-2 text-center font-mono">{item.qty}</td>
-                          <td className="py-2 text-right font-mono font-bold text-slate-900">
-                            ₹{(saleReceiptForPrint.total / (saleReceiptForPrint.items || 1)).toFixed(2)}
-                          </td>
-                        </tr>
-                      ))
+                    {saleReceiptForPrint.cartItems && saleReceiptForPrint.cartItems.length > 0 ? (
+                      saleReceiptForPrint.cartItems.map((item: any, idx: number) => {
+                        const netTotal = Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0);
+                        const count = Number(saleReceiptForPrint.items ?? saleReceiptForPrint.itemsCount ?? saleReceiptForPrint.cartItems.length) || 1;
+                        const lineAmount = Number(item.total ?? (netTotal / count));
+                        return (
+                          <tr key={idx} className="py-2">
+                            <td className="py-2 text-slate-400 font-bold">{idx + 1}</td>
+                            <td className="py-2 font-bold text-slate-800">{item.name}</td>
+                            <td className="py-2 text-center font-mono">
+                              {item.billedQty ?? item.qty}{item.unitLabel ? ` ${item.unitLabel}` : ''}
+                            </td>
+                            <td className="py-2 text-right font-mono font-bold text-slate-900">
+                              ₹{lineAmount.toFixed(2)}
+                            </td>
+                          </tr>
+                        );
+                      })
                     ) : (
                       <tr>
                         <td className="py-2 text-slate-400 font-bold">1</td>
                         <td className="py-2 font-bold text-slate-800">Pharmacy Medicines Bulk Order</td>
-                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items}</td>
-                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{saleReceiptForPrint.total?.toLocaleString()}</td>
+                        <td className="py-2 text-center font-mono">{saleReceiptForPrint.items ?? saleReceiptForPrint.itemsCount ?? 1}</td>
+                        <td className="py-2 text-right font-mono font-bold text-slate-900">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}</td>
                       </tr>
                     )}
                   </tbody>
@@ -1984,7 +2077,7 @@ function SalesRegister() {
 
                 {/* Total Summary */}
                 <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
-                  {saleReceiptForPrint.discount > 0 && (
+                  {Number(saleReceiptForPrint.discount || 0) > 0 && (
                     <div className="flex justify-between text-emerald-600 font-medium">
                       <span>Discount Concession:</span>
                       <span className="font-mono font-bold">- ₹{saleReceiptForPrint.discount}</span>
@@ -1992,7 +2085,7 @@ function SalesRegister() {
                   )}
                   <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
                     <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{saleReceiptForPrint.total?.toLocaleString()}.00</span>
+                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}.00</span>
                   </div>
                 </div>
 

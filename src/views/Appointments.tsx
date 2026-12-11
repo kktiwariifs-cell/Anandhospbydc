@@ -220,7 +220,7 @@ function CalendarGridView() {
 function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void }) {
   const settings = getHospitalSettings();
   return (
-    <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div className="print-modal-root fixed inset-0 z-[200] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <motion.div 
         initial={{ scale: 0.9, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
@@ -316,7 +316,7 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
           </div>
         </div>
 
-        <div className="p-6 pt-0 flex gap-3">
+        <div className="p-6 pt-0 flex gap-3 print:hidden">
           <button 
             onClick={onClose}
             className="flex-1 px-4 py-3 bg-white border border-slate-200 text-slate-600 rounded-xl text-xs font-bold hover:bg-slate-50 transition-colors"

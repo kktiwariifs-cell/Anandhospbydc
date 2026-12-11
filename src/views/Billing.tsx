@@ -3,7 +3,7 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
 import { ManualBillingModal } from '../components/ManualBillingModal';
-import { getBills, getPharmacySales, getPatients, saveBill, getDoctors, getStaffUsers, getHospitalSettings, getBillingConfig } from '../lib/store';
+import { getBills, getPharmacySales, getPatients, saveBill, getDoctors, getStaffUsers, getHospitalSettings, getBillingConfig, getAppointments, getIPDAdmissions } from '../lib/store';
 
 export default function Billing() {
   const navigate = useNavigate();
@@ -14,19 +14,22 @@ export default function Billing() {
     { name: 'OPD Billing', path: 'opd-billing', icon: 'Billing' },
     { name: 'IPD Billing', path: 'ipd-billing', icon: 'Patients' },
     { name: 'Pharmacy/Optical', path: 'pharmacy/optical', icon: 'Dashboard' },
-    { name: 'Accounts', path: 'ledgers', icon: 'Reports' },
+    { name: 'Accounts', path: 'accounts', icon: 'Reports' },
+    { name: 'Payment History', path: 'payment-history', icon: 'Clock' },
     { name: 'Sales Register', path: 'register', icon: 'Billing' },
     { name: 'Fee Receipt', path: 'fee-receipt', icon: 'Reports' },
   ];
 
-  const currentTab = tabs.find(t => location.pathname.includes(t.path))?.path || 'opd-billing';
+  const currentTab = location.pathname.includes('/billing/ledgers')
+    ? 'accounts'
+    : (tabs.find(t => location.pathname.includes(t.path))?.path || 'opd-billing');
 
   return (
     <div className="p-6">
-      <div className="flex items-center justify-between mb-8">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-4 mb-8">
         <div>
           <h1 className="text-2xl font-bold text-slate-800 font-display">Centralized Billing System</h1>
-          <p className="text-sm text-slate-500">Manage all hospital revenues, patient accounts, and financials</p>
+          <p className="text-sm text-slate-500">Manage all hospital revenues, patient accounts, and payment history</p>
         </div>
         <div className="flex flex-wrap gap-2 bg-white p-1 rounded-2xl border border-slate-200 shadow-sm">
           {tabs.map((tab) => {
@@ -35,7 +38,7 @@ export default function Billing() {
               <button
                 key={tab.path}
                 onClick={() => navigate(`/billing/${tab.path}`)}
-                className={`flex items-center gap-2 px-6 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                className={`flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-all ${
                   currentTab === tab.path ? 'bg-brand-primary text-white shadow-lg shadow-brand-primary/20' : 'text-slate-500 hover:bg-slate-50'
                 }`}
               >
@@ -54,9 +57,10 @@ export default function Billing() {
           <Route path="ipd-billing" element={<BillEntry onShowManual={() => setShowManualBill(true)} />} />
           <Route path="pharmacy/optical" element={<PharmacyReport />} />
           <Route path="ledgers" element={<PatientLedger />} />
+          <Route path="accounts" element={<PatientLedger />} />
+          <Route path="payment-history" element={<PaymentHistoryView />} />
           <Route path="register" element={<SalesRegister />} />
           <Route path="fee-receipt" element={<FeeReceiptView />} />
-          <Route path="accounts" element={<BookOfAccounts />} />
         </Routes>
       </div>
 
@@ -500,11 +504,11 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
         {generatedInvoice && (
           <motion.div 
             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
+            className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-md z-50 flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div 
               initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
+              className="print-content bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
             >
               {/* Receipt Header Banner */}
               <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
@@ -944,34 +948,195 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
   );
 }
 
+function extractPatientBaseName(label: string): string {
+  return (label || '').split('(#PAT-')[0].split('[')[0].trim().toLowerCase();
+}
+
+function extractPatientPatId(label: string): string | null {
+  const match = (label || '').match(/#PAT-00(\d+)/i);
+  return match ? match[1] : null;
+}
+
+function buildAllPaymentRecords() {
+  const bills = getBills();
+  const pharmSales = getPharmacySales();
+  const appointments = getAppointments();
+  const admissions = getIPDAdmissions();
+
+  const billIds = new Set(bills.map((b: any) => String(b.id || '')));
+  const records: any[] = [];
+
+  bills.forEach((b: any) => {
+    const billed = Number(b.amount || 0);
+    const paid = Number(b.paidAmount ?? billed);
+    const due = Math.max(0, Number(b.dueAmount ?? (billed - paid)));
+    records.push({
+      id: b.id,
+      patient: b.patient || 'Patient',
+      type: b.type || 'OPD',
+      doctor: b.doctor || '',
+      date: b.date || '',
+      time: b.time || '',
+      amount: billed,
+      paidAmount: paid,
+      dueAmount: due,
+      payment: b.payment || 'Cash',
+      status: due > 0 ? 'Due' : (b.status || 'Completed'),
+      phone: b.phone || '',
+      description: b.description || `${b.type || 'OPD'} Bill`,
+      cartItems: b.cartItems,
+      source: 'bill',
+      raw: b,
+    });
+  });
+
+  pharmSales.forEach((s: any) => {
+    const billId = String(s.billNo || s.id || '');
+    if (billIds.has(billId)) return;
+    const totalAmt = Number(s.total ?? s.totalAmount ?? 0);
+    records.push({
+      id: billId,
+      patient: s.patient || s.patientName || 'Patient',
+      patientId: s.patientId,
+      type: 'Pharmacy',
+      doctor: s.doctor || '',
+      date: s.date || '',
+      time: s.time || '',
+      amount: totalAmt,
+      paidAmount: totalAmt,
+      dueAmount: 0,
+      payment: s.payment || s.paymentMode || 'Cash',
+      status: s.status || 'Completed',
+      phone: s.phone || '',
+      description: `Pharmacy Medicines (${s.items ?? s.itemsCount ?? 1} item(s))`,
+      cartItems: s.cartItems,
+      source: 'pharmacy',
+      raw: s,
+    });
+  });
+
+  appointments.forEach((a: any) => {
+    const aptId = String(a.appointmentId || a.id || '');
+    if (billIds.has(aptId)) return;
+    const fee = Number(a.fees ?? a.amount ?? 0);
+    if (fee <= 0) return;
+    records.push({
+      id: aptId,
+      patient: a.patient || a.patientName || 'Patient',
+      patientId: a.patientId,
+      type: 'Appointment',
+      doctor: a.doctor || '',
+      date: a.date || '',
+      time: a.time || '',
+      amount: fee,
+      paidAmount: fee,
+      dueAmount: 0,
+      payment: a.paymentMode || 'Cash',
+      status: a.status || 'Confirmed',
+      phone: a.mobile || '',
+      description: `OPD Appointment Consultation`,
+      source: 'appointment',
+      raw: a,
+    });
+  });
+
+  admissions.forEach((adm: any) => {
+    const adv = Number(adm.advancePaid || 0);
+    if (adv <= 0) return;
+    const advId = `ADV-${adm.id}`;
+    if (billIds.has(advId)) return;
+    records.push({
+      id: advId,
+      patient: `${adm.patientName}${adm.patientId ? ` (#PAT-00${adm.patientId})` : ''}`,
+      patientId: adm.patientId,
+      type: 'IPD Advance',
+      doctor: adm.doctor || '',
+      date: adm.admissionDate || '',
+      time: adm.admissionTime || '',
+      amount: adv,
+      paidAmount: adv,
+      dueAmount: 0,
+      payment: 'Advance',
+      status: 'Paid',
+      phone: adm.mobile || '',
+      description: `IPD Admission Advance (${adm.wardName || 'Ward'} • ${adm.bedNo || ''})`,
+      source: 'ipd',
+      raw: adm,
+    });
+  });
+
+  return records;
+}
+
 function PatientLedger() {
+  const navigate = useNavigate();
   const hospitalSettings = getHospitalSettings();
-  const [bills, setBills] = useState<any[]>(() => getBills());
+  const [records, setRecords] = useState<any[]>(() => buildAllPaymentRecords());
   const [search, setSearch] = useState('');
   const [receiptBill, setReceiptBill] = useState<any | null>(null);
+  const [selectedHistoryPatient, setSelectedHistoryPatient] = useState<string | null>(null);
 
   useEffect(() => {
-    const handleStorage = () => setBills(getBills());
+    const handleStorage = () => setRecords(buildAllPaymentRecords());
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const filtered = bills.filter((b: any) => 
+  const filtered = records.filter((b: any) => 
     (b.patient || '').toLowerCase().includes(search.toLowerCase()) ||
-    (b.id || '').toLowerCase().includes(search.toLowerCase())
+    (b.id || '').toLowerCase().includes(search.toLowerCase()) ||
+    (b.type || '').toLowerCase().includes(search.toLowerCase())
   );
 
+  const totalReceivables = records.reduce((sum: number, b: any) => sum + Number(b.amount || 0), 0);
+  const totalCollections = records.reduce((sum: number, b: any) => sum + Number(b.paidAmount ?? b.amount ?? 0), 0);
+  const outstandingDues = records.reduce((sum: number, b: any) => sum + Number(b.dueAmount || 0), 0);
+
+  const handleMarkPaid = async (rec: any) => {
+    if (rec.source !== 'bill') return;
+    await saveBill({
+      ...rec.raw,
+      paidAmount: rec.amount,
+      dueAmount: 0,
+      status: 'Completed',
+    });
+    setRecords(buildAllPaymentRecords());
+  };
+
   return (
-    <div className="p-8">
-       <div className="flex items-center justify-between mb-8">
+    <div className="p-8 space-y-8">
+       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="p-6 bg-gradient-to-br from-slate-800 to-slate-900 rounded-3xl text-white">
+             <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-60 mb-2">Total Receivables</p>
+             <p className="text-3xl font-black tracking-tighter">₹ {totalReceivables.toLocaleString('en-IN')}.00</p>
+             <p className="mt-3 text-[10px] font-bold text-emerald-400">Across OPD, IPD, Pharmacy & Optical</p>
+          </div>
+          <div className="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
+             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Total Collections</p>
+             <p className="text-3xl font-black text-emerald-600 tracking-tighter">₹ {totalCollections.toLocaleString('en-IN')}.00</p>
+             <p className="mt-3 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Received Payments ({records.length} Entries)</p>
+          </div>
+          <div className="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
+             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Outstanding Dues</p>
+             <p className="text-3xl font-black text-rose-500 tracking-tighter">₹ {outstandingDues.toLocaleString('en-IN')}.00</p>
+             <button
+               onClick={() => navigate('/billing/payment-history')}
+               className="mt-3 text-[11px] font-bold text-brand-primary hover:underline"
+             >
+               Open Full Payment History →
+             </button>
+          </div>
+       </div>
+
+       <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h3 className="font-bold text-slate-800 font-display">Financial Data: Patient Accounts</h3>
-            <p className="text-xs text-slate-500">Live ledger statements derived from central hospital billing</p>
+            <p className="text-xs text-slate-500">Click any patient row or "Payment History" to open their complete transaction timeline</p>
           </div>
           <div className="flex gap-2">
              <input 
-               className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs outline-none focus:border-brand-primary" 
-               placeholder="Search accounts..." 
+               className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs outline-none focus:border-brand-primary w-64" 
+               placeholder="Search accounts by patient or bill ID..." 
                value={search}
                onChange={(e) => setSearch(e.target.value)}
              />
@@ -988,7 +1153,7 @@ function PatientLedger() {
                    <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Paid</th>
                    <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Outstanding</th>
                    <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</th>
-                   <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">Fee Receipt</th>
+                   <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">Actions</th>
                 </tr>
              </thead>
              <tbody className="divide-y divide-slate-50">
@@ -999,10 +1164,14 @@ function PatientLedger() {
                   const status = due === 0 ? 'Cleared' : 'Due';
 
                   return (
-                    <tr key={b.id || i} className="hover:bg-slate-50/50 transition-colors group">
+                    <tr
+                      key={`${b.source}-${b.id}-${i}`}
+                      onClick={() => setSelectedHistoryPatient(b.patient)}
+                      className="hover:bg-slate-50/80 transition-colors group cursor-pointer"
+                    >
                        <td className="px-6 py-4">
-                          <p className="text-sm font-bold text-slate-700">{b.patient}</p>
-                          <p className="text-[10px] text-slate-400 font-mono">Bill ID: {b.id}</p>
+                          <p className="text-sm font-bold text-slate-700 group-hover:text-brand-primary transition-colors">{b.patient}</p>
+                          <p className="text-[10px] text-slate-400 font-mono">Ref: {b.id} • {b.date}</p>
                        </td>
                        <td className="px-4 py-4"><span className="text-xs font-bold text-slate-500">{b.type || 'OPD'}</span></td>
                        <td className="px-4 py-4 text-xs font-mono text-slate-600">₹{billed.toLocaleString()}</td>
@@ -1015,13 +1184,21 @@ function PatientLedger() {
                              {status}
                           </span>
                        </td>
-                       <td className="px-4 py-4 text-center">
-                          <button
-                            onClick={() => setReceiptBill(b)}
-                            className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold hover:bg-emerald-600 hover:text-white transition-all"
-                          >
-                            Fee Receipt
-                          </button>
+                       <td className="px-4 py-4 text-center" onClick={(e) => e.stopPropagation()}>
+                          <div className="flex items-center justify-center gap-2">
+                            <button
+                              onClick={() => setSelectedHistoryPatient(b.patient)}
+                              className="px-3 py-1.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded-lg text-[11px] font-bold hover:bg-indigo-600 hover:text-white transition-all"
+                            >
+                              Payment History
+                            </button>
+                            <button
+                              onClick={() => setReceiptBill(b)}
+                              className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold hover:bg-emerald-600 hover:text-white transition-all"
+                            >
+                              Fee Receipt
+                            </button>
+                          </div>
                        </td>
                     </tr>
                   );
@@ -1038,6 +1215,18 @@ function PatientLedger() {
        </div>
 
        <AnimatePresence>
+         {selectedHistoryPatient && (
+           <PatientPaymentHistoryModal
+             patientLabel={selectedHistoryPatient}
+             allRecords={records}
+             onClose={() => setSelectedHistoryPatient(null)}
+             onPrintReceipt={(rec) => setReceiptBill(rec)}
+             onMarkPaid={handleMarkPaid}
+           />
+         )}
+       </AnimatePresence>
+
+       <AnimatePresence>
          {receiptBill && (
            <FeeReceiptPrintModal
              receipt={receiptBill}
@@ -1050,8 +1239,146 @@ function PatientLedger() {
   );
 }
 
+function PatientPaymentHistoryModal({
+  patientLabel,
+  allRecords,
+  onClose,
+  onPrintReceipt,
+  onMarkPaid,
+}: {
+  patientLabel: string;
+  allRecords: any[];
+  onClose: () => void;
+  onPrintReceipt: (rec: any) => void;
+  onMarkPaid: (rec: any) => void;
+}) {
+  const baseName = extractPatientBaseName(patientLabel);
+  const patId = extractPatientPatId(patientLabel);
+
+  const patientRecords = allRecords.filter((r: any) => {
+    const rBase = extractPatientBaseName(r.patient);
+    const rPatId = extractPatientPatId(r.patient) || (r.patientId ? String(r.patientId) : null);
+    if (patId && rPatId && patId === rPatId) return true;
+    return baseName && rBase === baseName;
+  });
+
+  const totalBilled = patientRecords.reduce((s, r) => s + Number(r.amount || 0), 0);
+  const totalPaid = patientRecords.reduce((s, r) => s + Number(r.paidAmount ?? r.amount ?? 0), 0);
+  const totalDue = patientRecords.reduce((s, r) => s + Number(r.dueAmount || 0), 0);
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
+    >
+      <motion.div
+        initial={{ scale: 0.95, y: 12 }}
+        animate={{ scale: 1, y: 0 }}
+        exit={{ scale: 0.95, y: 12 }}
+        className="bg-white rounded-3xl w-full max-w-3xl shadow-2xl border border-slate-200 overflow-hidden my-8"
+      >
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <div>
+            <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest">Patient Payment History</p>
+            <h3 className="text-lg font-bold text-slate-800 mt-0.5">{patientLabel}</h3>
+          </div>
+          <button onClick={onClose} className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-200/50">
+            <ICONS.Plus className="rotate-45" size={20} />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-6">
+          <div className="grid grid-cols-3 gap-4">
+            <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100">
+              <p className="text-[10px] font-bold text-slate-400 uppercase">Total Billed</p>
+              <p className="text-xl font-black text-slate-800 mt-1">₹{totalBilled.toLocaleString('en-IN')}.00</p>
+            </div>
+            <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100">
+              <p className="text-[10px] font-bold text-emerald-600 uppercase">Total Paid</p>
+              <p className="text-xl font-black text-emerald-700 mt-1">₹{totalPaid.toLocaleString('en-IN')}.00</p>
+            </div>
+            <div className="p-4 bg-rose-50 rounded-2xl border border-rose-100">
+              <p className="text-[10px] font-bold text-rose-600 uppercase">Balance Due</p>
+              <p className="text-xl font-black text-rose-600 mt-1">₹{totalDue.toLocaleString('en-IN')}.00</p>
+            </div>
+          </div>
+
+          <div className="border border-slate-100 rounded-2xl overflow-hidden max-h-[380px] overflow-y-auto">
+            <table className="w-full text-left text-xs">
+              <thead className="bg-slate-50 border-b border-slate-100 sticky top-0">
+                <tr>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase">Receipt / Bill #</th>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase">Date</th>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase">Department</th>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase">Mode</th>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase text-right">Amount</th>
+                  <th className="px-4 py-3 text-[10px] font-bold text-slate-400 uppercase text-center">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {patientRecords.map((rec, idx) => (
+                  <tr key={`${rec.id}-${idx}`} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-mono font-bold text-slate-700">{rec.id}</td>
+                    <td className="px-4 py-3 text-slate-500">{rec.date || '—'} {rec.time || ''}</td>
+                    <td className="px-4 py-3">
+                      <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-bold">{rec.type}</span>
+                    </td>
+                    <td className="px-4 py-3 font-bold text-emerald-700">{rec.payment}</td>
+                    <td className="px-4 py-3 text-right font-mono font-black text-slate-800">
+                      ₹{Number(rec.amount || 0).toLocaleString('en-IN')}.00
+                      {rec.dueAmount > 0 && (
+                        <span className="block text-[9px] text-rose-500">Due: ₹{rec.dueAmount}</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <div className="flex items-center justify-center gap-1.5">
+                        {rec.dueAmount > 0 && rec.source === 'bill' && (
+                          <button
+                            onClick={() => onMarkPaid(rec)}
+                            className="px-2.5 py-1 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-bold hover:bg-amber-600 hover:text-white transition-all"
+                          >
+                            Collect Due
+                          </button>
+                        )}
+                        <button
+                          onClick={() => onPrintReceipt(rec)}
+                          className="px-2.5 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[10px] font-bold hover:bg-emerald-600 hover:text-white transition-all"
+                        >
+                          Receipt
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+                {patientRecords.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-slate-400 italic">No payment records found for this patient.</td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div className="p-4 bg-slate-50 border-t border-slate-100 flex justify-end">
+          <button
+            onClick={onClose}
+            className="px-6 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-all"
+          >
+            Close
+          </button>
+        </div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
 function PharmacyReport() {
+  const hospitalSettings = getHospitalSettings();
   const [sales, setSales] = useState(() => getPharmacySales());
+  const [selectedReceipt, setSelectedReceipt] = useState<any | null>(null);
 
   useEffect(() => {
     const handleStorage = () => setSales(getPharmacySales());
@@ -1059,14 +1386,14 @@ function PharmacyReport() {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const totalSales = sales.reduce((sum: number, s: any) => sum + s.total, 0);
+  const totalSales = sales.reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
 
   return (
     <div className="p-8">
        <div className="flex items-center justify-between mb-8">
           <div>
             <h3 className="font-bold text-slate-800">Pharmacy Revenue Sync</h3>
-            <p className="text-xs text-slate-500">Live sales data compiled from Pharmacy module</p>
+            <p className="text-xs text-slate-500">Live sales data compiled from Pharmacy module — click any transaction to print receipt</p>
           </div>
           <div className="flex gap-4">
              <div className="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-right">
@@ -1077,40 +1404,108 @@ function PharmacyReport() {
        </div>
        
        <div className="space-y-4">
-          {sales.map((sale: any, i: number) => (
-             <div key={i} className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl group hover:border-brand-primary/20 transition-all">
+          {sales.map((sale: any, i: number) => {
+            const billNo = sale.billNo || sale.id || `PH-${i}`;
+            const patientName = sale.patient || sale.patientName || 'Patient';
+            const totalAmt = Number(sale.total ?? sale.totalAmount ?? 0);
+            const paymentMode = sale.payment || sale.paymentMode || 'Cash';
+            return (
+             <div
+               key={billNo + i}
+               onClick={() => setSelectedReceipt({
+                 ...sale,
+                 id: billNo,
+                 patient: patientName,
+                 type: 'Pharmacy',
+                 amount: totalAmt,
+                 payment: paymentMode,
+                 description: `Pharmacy Medicines (${sale.items ?? sale.itemsCount ?? 1} item(s))`
+               })}
+               className="flex items-center justify-between p-4 bg-white border border-slate-100 rounded-2xl group hover:border-brand-primary/30 transition-all cursor-pointer"
+             >
                 <div className="flex items-center gap-4">
                    <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-500 group-hover:bg-brand-primary group-hover:text-white transition-all">
                       <ICONS.Check size={20} />
                    </div>
                    <div>
-                      <p className="text-sm font-bold text-slate-700">Bill #{sale.billNo}</p>
-                      <p className="text-[10px] text-slate-400 uppercase">{sale.patient} • {sale.time}</p>
+                      <p className="text-sm font-bold text-slate-700">Bill #{billNo}</p>
+                      <p className="text-[10px] text-slate-400 uppercase">{patientName} • {sale.date} {sale.time}</p>
                    </div>
                 </div>
-                <div className="text-right">
-                   <p className="text-sm font-black text-slate-800 italic">₹ {sale.total.toFixed(2)}</p>
-                   <p className="text-[10px] font-bold text-green-600 uppercase">Synced</p>
+                <div className="flex items-center gap-4">
+                  <div className="text-right">
+                     <p className="text-sm font-black text-slate-800 italic">₹ {totalAmt.toFixed(2)}</p>
+                     <p className="text-[10px] font-bold text-green-600 uppercase">{paymentMode} • Synced</p>
+                  </div>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSelectedReceipt({
+                        ...sale,
+                        id: billNo,
+                        patient: patientName,
+                        type: 'Pharmacy',
+                        amount: totalAmt,
+                        payment: paymentMode,
+                        description: `Pharmacy Medicines (${sale.items ?? sale.itemsCount ?? 1} item(s))`
+                      });
+                    }}
+                    className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold hover:bg-emerald-600 hover:text-white transition-all"
+                  >
+                    Print Receipt
+                  </button>
                 </div>
              </div>
-          ))}
+            );
+          })}
           {sales.length === 0 && (
             <div className="p-20 text-center text-slate-400 italic">No pharmacy transactions found</div>
           )}
        </div>
+
+       <AnimatePresence>
+         {selectedReceipt && (
+           <FeeReceiptPrintModal
+             receipt={selectedReceipt}
+             hospitalSettings={hospitalSettings}
+             onClose={() => setSelectedReceipt(null)}
+           />
+         )}
+       </AnimatePresence>
     </div>
   );
+}
+
+function getConsolidatedSales() {
+  const bills = getBills();
+  const pharmSales = getPharmacySales();
+  const existingIds = new Set(bills.map((b: any) => String(b.id || '')));
+  const mappedPharm = pharmSales
+    .filter((s: any) => !existingIds.has(String(s.billNo || s.id || '')))
+    .map((s: any) => ({
+      id: s.billNo || s.id,
+      date: s.date,
+      time: s.time,
+      patient: s.patient || s.patientName || 'Patient',
+      type: 'Pharmacy',
+      doctor: s.doctor,
+      payment: s.payment || s.paymentMode || 'Cash',
+      amount: Number(s.total ?? s.totalAmount ?? 0),
+      cartItems: s.cartItems,
+      status: s.status || 'Completed',
+    }));
+  return [...bills, ...mappedPharm];
 }
 
 function SalesRegister() {
   const hospitalSettings = getHospitalSettings();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('All');
-  const [allSales, setAllSales] = useState(() => getBills());
+  const [allSales, setAllSales] = useState(() => getConsolidatedSales());
   const [selectedSaleForPrint, setSelectedSaleForPrint] = useState<any>(null);
 
   useEffect(() => {
-    const handleStorage = () => setAllSales(getBills());
+    const handleStorage = () => setAllSales(getConsolidatedSales());
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
@@ -1127,10 +1522,10 @@ function SalesRegister() {
 
   const handleDownloadExcel = () => {
     const headers = ['Bill ID', 'Date', 'Patient Name', 'Department', 'Payment Mode', 'Grand Total (INR)'];
-    const rows = filteredSales.map(s => [s.id, s.date, s.patient, s.type, s.payment, `₹${s.amount}`]);
+    const rows = filteredSales.map(s => [s.id, s.date, (s.patient || '').replace(/,/g, ' '), s.type, s.payment, `${s.amount}`]);
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
     
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -1210,8 +1605,8 @@ function SalesRegister() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filteredSales.map((sale) => (
-              <tr key={sale.id} className="hover:bg-slate-50/50 transition-colors group">
+            {filteredSales.map((sale, idx) => (
+              <tr key={`${sale.id}-${idx}`} className="hover:bg-slate-50/50 transition-colors group">
                 <td className="px-6 py-4 font-mono text-xs font-bold text-slate-500">{sale.id}</td>
                 <td className="px-4 py-4 text-xs font-medium text-slate-400">{sale.date}</td>
                 <td className="px-4 py-4">
@@ -1258,13 +1653,13 @@ function SalesRegister() {
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
-            className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
           >
             <motion.div 
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200"
+              className="print-content bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200 print:border-none print:shadow-none print:rounded-none"
             >
               <div id="printable-bill-receipt" className="border-2 border-slate-800 p-6 rounded-2xl bg-white text-slate-900">
                 <div className="text-center border-b-2 border-slate-800 pb-4 mb-4 flex flex-col items-center">
@@ -1302,6 +1697,20 @@ function SalesRegister() {
                   </div>
                 </div>
 
+                {selectedSaleForPrint.cartItems && selectedSaleForPrint.cartItems.length > 0 && (
+                  <div className="mb-4 text-xs border-t border-slate-200 pt-3">
+                    <p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Items</p>
+                    <div className="space-y-1">
+                      {selectedSaleForPrint.cartItems.map((it: any, idx: number) => (
+                        <div key={idx} className="flex justify-between">
+                          <span className="text-slate-700 font-medium">{it.name} x {it.billedQty ?? it.qty}</span>
+                          <span className="font-mono font-bold">₹{Number(it.total ?? it.price ?? 0).toFixed(2)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 <div className="border-t-2 border-slate-800 pt-3 mb-6">
                   <div className="flex justify-between items-center text-base font-black">
                     <span>Total Amount Paid:</span>
@@ -1320,7 +1729,7 @@ function SalesRegister() {
                 </div>
               </div>
 
-              <div className="flex gap-3 mt-6">
+              <div className="flex gap-3 mt-6 print:hidden">
                 <button 
                   onClick={() => window.print()}
                   className="flex-1 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold hover:bg-brand-primary/90 transition-all shadow-lg shadow-brand-primary/20 flex items-center justify-center gap-2"
@@ -1342,75 +1751,19 @@ function SalesRegister() {
   );
 }
 
-function BookOfAccounts() {
-  const [bills, setBills] = useState<any[]>(() => getBills());
-
-  useEffect(() => {
-    const handleStorage = () => setBills(getBills());
-    window.addEventListener('storage', handleStorage);
-    return () => window.removeEventListener('storage', handleStorage);
-  }, []);
-
-  const totalReceivables = bills.reduce((sum: number, b: any) => sum + Number(b.amount || 0), 0);
-  const totalCollections = bills.reduce((sum: number, b: any) => sum + Number(b.paidAmount || b.amount || 0), 0);
-  const outstandingDues = bills.reduce((sum: number, b: any) => sum + Number(b.dueAmount || 0), 0);
-
-  return (
-     <div className="p-8 flex flex-col h-full">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-10">
-           <div className="p-6 bg-gradient-to-br from-slate-800 to-slate-900 rounded-3xl text-white">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-50 mb-2">Total Receivables</p>
-              <p className="text-3xl font-black tracking-tighter">₹ {totalReceivables.toLocaleString()}</p>
-              <div className="mt-4 flex items-center gap-2 text-green-400 text-[10px] font-bold">
-                 <ICONS.Plus size={12} /> Real-time Billing Total
-              </div>
-           </div>
-           <div className="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Total Collections</p>
-              <p className="text-3xl font-black text-slate-800 tracking-tighter">₹ {totalCollections.toLocaleString()}</p>
-              <p className="mt-4 text-[10px] font-bold text-slate-500 uppercase tracking-widest">Received Payments</p>
-           </div>
-           <div className="p-6 bg-white rounded-3xl border border-slate-200 shadow-sm">
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mb-2">Outstanding Dues</p>
-              <p className="text-3xl font-black text-red-500 tracking-tighter">₹ {outstandingDues.toLocaleString()}</p>
-              <div className="mt-4 h-1.5 w-full bg-slate-100 rounded-full overflow-hidden">
-                 <div className="h-full bg-red-400 w-1/3"></div>
-              </div>
-           </div>
-        </div>
-
-        <div className="flex-1 flex items-center justify-center text-center p-12 border-2 border-dashed border-slate-100 rounded-3xl">
-           <div className="max-w-md">
-              <ICONS.Billing className="mx-auto text-slate-200 mb-6" size={80} />
-              <h3 className="text-xl font-bold text-slate-800">Financial Ledger Entry</h3>
-              <p className="text-sm text-slate-500 mt-4 leading-relaxed">
-                This central book of accounts tracks all hospital financial transitions. Audit logs are automatically synced from Billing, Pharmacy, and IPD advance payments.
-              </p>
-              <button 
-                onClick={() => window.print()}
-                className="mt-8 px-8 py-3 bg-brand-primary text-white rounded-xl font-bold text-sm shadow-xl shadow-brand-primary/20 hover:scale-105 transition-all"
-              >
-                Print P&L Statement
-              </button>
-           </div>
-        </div>
-      </div>
-  );
-}
-
 function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt: any; hospitalSettings: any; onClose: () => void }) {
   return (
     <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
+      className="print-modal-root fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 overflow-y-auto"
     >
       <motion.div
         initial={{ scale: 0.95 }}
         animate={{ scale: 1 }}
         exit={{ scale: 0.95 }}
-        className="bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200 my-8 print:shadow-none print:border-none"
+        className="print-content bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200 my-8 print:shadow-none print:border-none print:rounded-none"
       >
         <div id="printable-fee-receipt" className="border-2 border-slate-800 p-6 rounded-2xl bg-white text-slate-900">
           <div className="text-center border-b-2 border-slate-800 pb-4 mb-4 flex flex-col items-center">
@@ -1428,7 +1781,7 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
           <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-3 mb-4">
             <div>
               <p className="text-slate-500 uppercase text-[10px]">Receipt / Bill No</p>
-              <p className="font-mono text-slate-800">{receipt.id}</p>
+              <p className="font-mono text-slate-800">{receipt.id || receipt.billNo}</p>
             </div>
             <div className="text-right">
               <p className="text-slate-500 uppercase text-[10px]">Date</p>
@@ -1463,10 +1816,24 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
             </div>
           </div>
 
+          {receipt.cartItems && receipt.cartItems.length > 0 && (
+            <div className="mb-4 text-xs border-t border-slate-200 pt-3">
+              <p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Line Items</p>
+              <div className="space-y-1">
+                {receipt.cartItems.map((it: any, idx: number) => (
+                  <div key={idx} className="flex justify-between">
+                    <span className="text-slate-700 font-medium">{it.name} x {it.billedQty ?? it.qty}</span>
+                    <span className="font-mono font-bold">₹{Number(it.total ?? it.price ?? 0).toFixed(2)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div className="border-t-2 border-slate-800 pt-3 mb-6">
             <div className="flex justify-between items-center text-base font-black">
               <span>Fee Received:</span>
-              <span className="font-mono text-slate-900">₹{Number(receipt.amount ?? receipt.fees ?? 0).toLocaleString()}.00</span>
+              <span className="font-mono text-slate-900">₹{Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0).toLocaleString()}.00</span>
             </div>
           </div>
 
@@ -1751,6 +2118,248 @@ function FeeReceiptView() {
             </tbody>
           </table>
         </div>
+      </div>
+
+      <AnimatePresence>
+        {activeReceipt && (
+          <FeeReceiptPrintModal
+            receipt={activeReceipt}
+            hospitalSettings={hospitalSettings}
+            onClose={() => setActiveReceipt(null)}
+          />
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+function PaymentHistoryView() {
+  const hospitalSettings = getHospitalSettings();
+  const [records, setRecords] = useState<any[]>(() => buildAllPaymentRecords());
+  const [search, setSearch] = useState('');
+  const [deptFilter, setDeptFilter] = useState('All');
+  const [modeFilter, setModeFilter] = useState('All');
+  const [statusFilter, setStatusFilter] = useState('All');
+  const [activeReceipt, setActiveReceipt] = useState<any | null>(null);
+
+  useEffect(() => {
+    const handleStorage = () => setRecords(buildAllPaymentRecords());
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const filtered = records.filter((r: any) => {
+    const q = search.toLowerCase();
+    const matchesSearch =
+      !q ||
+      (r.patient || '').toLowerCase().includes(q) ||
+      (r.id || '').toLowerCase().includes(q) ||
+      (r.doctor || '').toLowerCase().includes(q) ||
+      (r.phone || '').toLowerCase().includes(q);
+    const matchesDept = deptFilter === 'All' || r.type === deptFilter;
+    const modeStr = (r.payment || '').toLowerCase();
+    const matchesMode =
+      modeFilter === 'All' ||
+      (modeFilter === 'Cash' && modeStr.includes('cash')) ||
+      (modeFilter === 'UPI' && (modeStr.includes('upi') || modeStr.includes('online') || modeStr.includes('bank'))) ||
+      (modeFilter === 'Card' && modeStr.includes('card')) ||
+      (modeFilter === 'Advance' && modeStr.includes('advance'));
+    const matchesStatus =
+      statusFilter === 'All' ||
+      (statusFilter === 'Due' && r.dueAmount > 0) ||
+      (statusFilter === 'Paid' && r.dueAmount === 0);
+    return matchesSearch && matchesDept && matchesMode && matchesStatus;
+  });
+
+  const totalBilled = filtered.reduce((sum, r) => sum + Number(r.amount || 0), 0);
+  const totalPaid = filtered.reduce((sum, r) => sum + Number(r.paidAmount ?? r.amount ?? 0), 0);
+  const totalDue = filtered.reduce((sum, r) => sum + Number(r.dueAmount || 0), 0);
+
+  const handleCollectDue = async (rec: any) => {
+    if (rec.source !== 'bill') return;
+    await saveBill({
+      ...rec.raw,
+      paidAmount: rec.amount,
+      dueAmount: 0,
+      status: 'Completed',
+    });
+    setRecords(buildAllPaymentRecords());
+  };
+
+  const handleExportCSV = () => {
+    const headers = ['Receipt/Bill No', 'Date', 'Time', 'Patient', 'Department', 'Doctor', 'Payment Mode', 'Billed', 'Paid', 'Due', 'Status'];
+    const rows = filtered.map(r => [
+      r.id,
+      r.date || '',
+      r.time || '',
+      (r.patient || '').replace(/,/g, ' '),
+      r.type,
+      (r.doctor || '').replace(/,/g, ' '),
+      r.payment,
+      r.amount,
+      r.paidAmount,
+      r.dueAmount,
+      r.status,
+    ]);
+    const csv = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.setAttribute('download', `payment_history_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  return (
+    <div className="p-8 space-y-8">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <h3 className="font-bold text-slate-800 font-display text-lg">Consolidated Payment History</h3>
+          <p className="text-xs text-slate-500">Complete transaction history across OPD, IPD, Pharmacy, Optical, and Appointments</p>
+        </div>
+        <button
+          onClick={handleExportCSV}
+          className="px-4 py-2.5 bg-slate-800 text-white rounded-xl text-xs font-bold hover:bg-black transition-all flex items-center gap-2 self-start"
+        >
+          <ICONS.Reports size={14} />
+          Export Payment History CSV
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="p-5 bg-slate-800 text-white rounded-3xl">
+          <p className="text-[10px] font-bold uppercase tracking-widest opacity-60">Total Billed</p>
+          <p className="text-2xl font-black mt-1">₹ {totalBilled.toLocaleString('en-IN')}.00</p>
+        </div>
+        <div className="p-5 bg-emerald-50 rounded-3xl border border-emerald-100">
+          <p className="text-[10px] font-bold text-emerald-700 uppercase tracking-widest">Total Paid</p>
+          <p className="text-2xl font-black text-emerald-700 mt-1">₹ {totalPaid.toLocaleString('en-IN')}.00</p>
+        </div>
+        <div className="p-5 bg-rose-50 rounded-3xl border border-rose-100">
+          <p className="text-[10px] font-bold text-rose-600 uppercase tracking-widest">Pending Dues</p>
+          <p className="text-2xl font-black text-rose-600 mt-1">₹ {totalDue.toLocaleString('en-IN')}.00</p>
+        </div>
+        <div className="p-5 bg-slate-50 rounded-3xl border border-slate-100">
+          <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Transactions</p>
+          <p className="text-2xl font-black text-slate-800 mt-1">{filtered.length}</p>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-3 bg-slate-50/70 p-4 rounded-2xl border border-slate-100">
+        <div className="relative flex-1 min-w-[220px]">
+          <ICONS.Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+          <input
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search patient name, receipt no, doctor, mobile..."
+            className="w-full bg-white border border-slate-200 rounded-xl py-2 pl-9 pr-4 text-xs outline-none focus:border-brand-primary"
+          />
+        </div>
+        <select
+          value={deptFilter}
+          onChange={(e) => setDeptFilter(e.target.value)}
+          className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none"
+        >
+          <option value="All">All Departments</option>
+          <option value="OPD">OPD</option>
+          <option value="IPD">IPD</option>
+          <option value="IPD Advance">IPD Advance</option>
+          <option value="Pharmacy">Pharmacy</option>
+          <option value="Optical">Optical</option>
+          <option value="Appointment">Appointments</option>
+        </select>
+        <select
+          value={modeFilter}
+          onChange={(e) => setModeFilter(e.target.value)}
+          className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none"
+        >
+          <option value="All">All Payment Modes</option>
+          <option value="Cash">Cash</option>
+          <option value="UPI">UPI / Bank / Online</option>
+          <option value="Card">Card</option>
+          <option value="Advance">Advance</option>
+        </select>
+        <select
+          value={statusFilter}
+          onChange={(e) => setStatusFilter(e.target.value)}
+          className="bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-bold text-slate-700 outline-none"
+        >
+          <option value="All">All Status</option>
+          <option value="Paid">Paid / Cleared</option>
+          <option value="Due">Pending Due</option>
+        </select>
+      </div>
+
+      <div className="border border-slate-100 rounded-3xl overflow-hidden shadow-sm">
+        <table className="w-full text-left">
+          <thead className="bg-slate-50 border-b border-slate-100">
+            <tr>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Receipt / Bill #</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Date & Time</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Patient</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Department</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Mode</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Amount</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Status</th>
+              <th className="px-5 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-50 text-xs">
+            {filtered.map((rec, idx) => (
+              <tr key={`${rec.source}-${rec.id}-${idx}`} className="hover:bg-slate-50/60 transition-colors">
+                <td className="px-5 py-3.5 font-mono font-bold text-slate-700">{rec.id}</td>
+                <td className="px-4 py-3.5 text-slate-500">{rec.date || '—'} {rec.time || ''}</td>
+                <td className="px-4 py-3.5">
+                  <p className="font-bold text-slate-800">{rec.patient}</p>
+                  {rec.doctor && <p className="text-[10px] text-slate-400">{rec.doctor}</p>}
+                </td>
+                <td className="px-4 py-3.5">
+                  <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded text-[10px] font-bold">{rec.type}</span>
+                </td>
+                <td className="px-4 py-3.5 font-bold text-emerald-700">{rec.payment}</td>
+                <td className="px-4 py-3.5 text-right font-mono font-black text-slate-800">
+                  ₹{Number(rec.amount || 0).toLocaleString('en-IN')}.00
+                  {rec.dueAmount > 0 && <span className="block text-[9px] text-rose-500">Due: ₹{rec.dueAmount}</span>}
+                </td>
+                <td className="px-4 py-3.5">
+                  <span className={`px-2 py-0.5 rounded text-[9px] font-black uppercase ${
+                    rec.dueAmount > 0 ? 'bg-rose-100 text-rose-700' : 'bg-emerald-100 text-emerald-700'
+                  }`}>
+                    {rec.dueAmount > 0 ? 'Due' : 'Paid'}
+                  </span>
+                </td>
+                <td className="px-5 py-3.5 text-center">
+                  <div className="flex items-center justify-center gap-1.5">
+                    {rec.dueAmount > 0 && rec.source === 'bill' && (
+                      <button
+                        onClick={() => handleCollectDue(rec)}
+                        className="px-2.5 py-1.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-lg text-[10px] font-bold hover:bg-amber-600 hover:text-white transition-all"
+                      >
+                        Collect Due
+                      </button>
+                    )}
+                    <button
+                      onClick={() => setActiveReceipt(rec)}
+                      className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-[11px] font-bold hover:bg-emerald-600 hover:text-white transition-all"
+                    >
+                      Receipt
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+            {filtered.length === 0 && (
+              <tr>
+                <td colSpan={8} className="p-12 text-center text-slate-400 italic">
+                  No payment transactions match your filters.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       </div>
 
       <AnimatePresence>
