@@ -574,13 +574,14 @@ export const savePharmacySale = async (sale: any) => {
   const normalizedSale = normalizePharmacySale(sale);
   const sales = getPharmacySales();
   const idx = sales.findIndex((s: any) => s.id === normalizedSale.id || s.billNo === normalizedSale.billNo);
+  const isNewSale = idx < 0;
   if (idx >= 0) {
     sales[idx] = { ...sales[idx], ...normalizedSale };
   } else {
     sales.unshift(normalizedSale);
   }
   localStorage.setItem('pharmacy_sales', JSON.stringify(sales));
-  if (normalizedSale.cartItems && normalizedSale.cartItems.length > 0) {
+  if (isNewSale && normalizedSale.cartItems && normalizedSale.cartItems.length > 0) {
     deductPharmacyStock(normalizedSale.cartItems);
   }
   window.dispatchEvent(new Event('storage'));
@@ -634,20 +635,20 @@ export const savePharmacyInventory = async (inventory: any[]) => {
   window.dispatchEvent(new Event('storage'));
 
   try {
-    for (const item of inventory) {
-      const payload = {
-        id: item.id || `MED-${item.name.replace(/\s+/g, '-').toLowerCase()}`,
-        name: item.name,
-        salt: item.salt || null,
-        batch: item.batch || null,
-        expiry: item.expiry || null,
-        selling_unit: item.sellingUnit || 'Strip',
-        loose_unit: item.looseUnit || 'Tablet',
-        packing_ratio: item.packingRatio || 10,
-        calculated_qty: item.stock || 0,
-        price_per_strip: item.price || 0
-      };
-      await supabase.from('pharmacy_inventory').upsert(payload);
+    const payloads = inventory.map(item => ({
+      id: item.id || `MED-${item.name.replace(/\s+/g, '-').toLowerCase()}`,
+      name: item.name,
+      salt: item.salt || null,
+      batch: item.batch || null,
+      expiry: item.expiry || null,
+      selling_unit: item.sellingUnit || 'Strip',
+      loose_unit: item.looseUnit || 'Tablet',
+      packing_ratio: item.packingRatio || 10,
+      calculated_qty: item.stock || 0,
+      price_per_strip: item.price || 0
+    }));
+    if (payloads.length > 0) {
+      await supabase.from('pharmacy_inventory').upsert(payloads);
     }
   } catch (err) {
     console.warn('Error saving pharmacy inventory to Supabase:', err);

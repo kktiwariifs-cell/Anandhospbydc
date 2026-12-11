@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
@@ -58,23 +58,41 @@ export default function Pharmacy() {
   );
 }
 
+const DEFAULT_MASTER_MEDICINES = [
+  { category: 'Tablet', product: 'Moxikind-CV 625', generic: 'Amoxicillin + Clavulanic Acid', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
+  { category: 'Drop', product: 'Refresh Tears', generic: 'Carboxymethylcellulose', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
+  { category: 'Tablet', product: 'Predmet', generic: 'Prednisolone Acetate', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
+  { category: 'Drop', product: 'Moxicip Eye Drop', generic: 'Moxifloxacin 0.5%', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
+  { category: 'Ointment', product: 'Tobrapact Eye Ointment', generic: 'Tobramycin 0.3%', hsn: '3004', boxSize: '1x1', unit: 'Tube' },
+  { category: 'Tablet', product: 'Paracetamol 650mg', generic: 'Paracetamol', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
+];
+
+const getStoredMasterMedicines = () => {
+  try {
+    const saved = localStorage.getItem('pharmacy_master_medicines');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore invalid localStorage data
+  }
+  localStorage.setItem('pharmacy_master_medicines', JSON.stringify(DEFAULT_MASTER_MEDICINES));
+  return DEFAULT_MASTER_MEDICINES;
+};
+
 function MedicineMaster() {
   const [searchQuery, setSearchQuery] = useState('');
-  const [medicines, setMedicines] = useState([
-    { category: 'Tablet', product: 'Moxikind-CV 625', generic: 'Amoxicillin + Clavulanic Acid', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
-    { category: 'Drop', product: 'Refresh Tears', generic: 'Carboxymethylcellulose', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
-    { category: 'Tablet', product: 'Predmet', generic: 'Prednisolone Acetate', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
-    { category: 'Drop', product: 'Moxicip Eye Drop', generic: 'Moxifloxacin 0.5%', hsn: '3004', boxSize: '1x1', unit: 'Bottle' },
-    { category: 'Ointment', product: 'Tobrapact Eye Ointment', generic: 'Tobramycin 0.3%', hsn: '3004', boxSize: '1x1', unit: 'Tube' },
-    { category: 'Tablet', product: 'Paracetamol 650mg', generic: 'Paracetamol', hsn: '3004', boxSize: '10x10', unit: 'Strips' },
-  ]);
+  const [medicines, setMedicines] = useState(() => getStoredMasterMedicines());
 
   const [showAdd, setShowAdd] = useState(false);
   const [newMed, setNewMed] = useState({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
 
   const handleAdd = () => {
-    if(!newMed.product) return;
-    setMedicines([newMed, ...medicines]);
+    if (!newMed.product.trim()) return;
+    const updated = [{ ...newMed, product: newMed.product.trim() }, ...medicines];
+    setMedicines(updated);
+    localStorage.setItem('pharmacy_master_medicines', JSON.stringify(updated));
     setShowAdd(false);
     setNewMed({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
     alert('Medicine added to Master list successfully.');
@@ -371,7 +389,7 @@ function StockInventory() {
                         <p className={`text-[10px] font-bold ${new Date(item.expiry) < new Date('2024-12') ? 'text-red-400' : 'text-slate-400'}`}>{item.expiry}</p>
                      </td>
                      <td className="px-4 py-4">
-                        <div className="text-sm font-black text-slate-705">
+                        <div className="text-sm font-black text-slate-700">
                           {item.packingRatio && item.packingRatio > 1 ? (
                             <span>
                               {Math.floor(item.stock / item.packingRatio)} {item.sellingUnit || 'Strip'}(s)
@@ -386,10 +404,10 @@ function StockInventory() {
                      <td className="px-4 py-4">
                         <span className={`px-2 py-1 rounded text-[9px] font-black uppercase tracking-wider ${
                            item.stock <= 0 
-                             ? 'bg-red-100 text-red-650' 
+                             ? 'bg-red-100 text-red-600' 
                              : item.stock < 50 
                                ? 'bg-amber-100 text-amber-700 animate-pulse' 
-                               : 'bg-green-100 text-green-605'
+                               : 'bg-green-100 text-emerald-600'
                         }`}>
                            {item.stock <= 0 ? 'Out of Stock' : item.stock < 50 ? 'Low Stock' : 'In Stock'}
                         </span>
@@ -597,22 +615,20 @@ function PurchaseEntry() {
   const [purchaseItems, setPurchaseItems] = useState<any[]>([]);
   const [showMasterList, setShowMasterList] = useState(false);
 
-  const MASTER_MEDICINES = [
-    { name: 'Moxikind-CV 625', power: '625mg', salt: 'Amoxicillin + Clavulanic Acid', hsn: '3004' },
-    { name: 'Refresh Tears', power: '0.5%', salt: 'Carboxymethylcellulose', hsn: '3004' },
-    { name: 'Predmet', power: '1%', salt: 'Prednisolone Acetate', hsn: '3004' },
-    { name: 'Atropine Eye Ointment', power: '1%', salt: 'Atropine Sulfate', hsn: '3004' },
-    { name: 'Ciplox D', power: '5ml', salt: 'Ciprofloxacin + Dexamethasone', hsn: '3004' },
-    { name: 'Toba Eye Drops', power: '5ml', salt: 'Tobramycin', hsn: '3004' },
-  ];
+  const MASTER_MEDICINES = getStoredMasterMedicines().map((m: any) => ({
+    name: m.product,
+    power: m.boxSize || 'Standard',
+    salt: m.generic || 'Generic Compound',
+    hsn: m.hsn || '3004'
+  }));
 
-  const addItemToPurchase = (item: typeof MASTER_MEDICINES[0]) => {
+  const addItemToPurchase = (item: { name: string; power: string; salt: string; hsn: string }) => {
     const newItem = {
       id: Math.random().toString(36).substr(2, 9),
       name: item.name,
       hsn: item.hsn,
       batch: 'NEW-BATCH',
-      expiry: '2026-01',
+      expiry: '2026-12',
       qty: 1,
       purRate: 0,
       total: 0
@@ -850,6 +866,7 @@ function PharmacyBilling() {
   const [selectedPatient, setSelectedPatient] = useState<any>(null);
   const [patientSearchInput, setPatientSearchInput] = useState('');
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
+  const patientDropdownRef = useRef<HTMLDivElement>(null);
 
   // Billing Category Segment
   const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
@@ -869,10 +886,22 @@ function PharmacyBilling() {
     const handleStorage = () => {
       setInventory(getPharmacyInventory());
       setPatientsList(getPatients());
-      setDoctorsList(getDoctors());
+      const latestDoctors = getDoctors();
+      setDoctorsList(latestDoctors);
+      setPrescribingDoctor((prev: string) => prev || latestDoctors[0]?.name || '');
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (patientDropdownRef.current && !patientDropdownRef.current.contains(e.target as Node)) {
+        setShowPatientDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
   const getPatientTypeBadge = (p: any) => {
@@ -885,77 +914,114 @@ function PharmacyBilling() {
     return 'OPD';
   };
 
+  const getLiveStock = (medName: string, fallback = 0) => {
+    const found = inventory.find((inv: any) => inv.name.toLowerCase() === medName.toLowerCase());
+    return found ? Number(found.stock || 0) : Number(fallback || 0);
+  };
+
+  const getOtherCartBaseQty = (medName: string, excludeCartItemId?: string) => {
+    return cart
+      .filter(c => c.id !== excludeCartItemId && c.name.toLowerCase() === medName.toLowerCase())
+      .reduce((sum, c) => sum + (c.saleType === 'full' ? c.qty * (c.packingRatio || 1) : c.qty), 0);
+  };
+
   const addToCart = (med: any, qty: number = 1, saleType: 'full' | 'loose' = 'full') => {
+    const validQty = Math.max(1, Math.floor(Number(qty) || 1));
     const existing = cart.find(c => c.name.toLowerCase() === med.name.toLowerCase() && c.saleType === saleType);
-
     const ratio = med.packingRatio || 1;
-    const neededBaseQty = saleType === 'full' ? (qty * ratio) : qty;
+    const liveStock = getLiveStock(med.name, med.stock);
 
-    if (neededBaseQty > med.stock) {
-      alert(`Oops! Cannot add more. Only ${med.stock} loose units of "${med.name}" are in stock.`);
+    if (existing) {
+      updateCartQty(existing.id, existing.qty + validQty, saleType);
+      setSelectedMedForQty(null);
+      setShowItemModal(false);
       return;
     }
 
-    if (existing) {
-      const nextQty = existing.qty + qty;
-      updateCartQty(existing.id, nextQty, saleType);
-    } else {
-      const unitRate = saleType === 'full' ? med.price : (med.price / ratio);
-      setCart([...cart, {
-        id: Math.random().toString(36).substr(2, 9),
-        name: med.name,
-        type: med.type || med.category || 'Medicine',
-        qty: qty,
-        saleType: saleType, // 'full' or 'loose'
-        packingRatio: ratio,
-        sellingUnit: med.sellingUnit || 'Strip',
-        looseUnit: med.looseUnit || 'Tablet',
-        price: med.price || 120, // Full price
-        total: qty * unitRate,
-        batch: med.batch || 'B-902',
-        maxStock: med.stock
-      }]);
+    const otherBaseQty = getOtherCartBaseQty(med.name);
+    const neededBaseQty = saleType === 'full' ? (validQty * ratio) : validQty;
+
+    if (otherBaseQty + neededBaseQty > liveStock) {
+      const remaining = Math.max(0, liveStock - otherBaseQty);
+      alert(`Insufficient stock for "${med.name}". Available remaining stock: ${remaining} ${med.looseUnit || 'loose unit'}(s).`);
+      return;
     }
+
+    const unitRate = saleType === 'full' ? med.price : (med.price / ratio);
+    setCart([...cart, {
+      id: Math.random().toString(36).substr(2, 9),
+      name: med.name,
+      type: med.type || med.category || 'Medicine',
+      qty: validQty,
+      saleType,
+      packingRatio: ratio,
+      sellingUnit: med.sellingUnit || 'Strip',
+      looseUnit: med.looseUnit || 'Tablet',
+      price: med.price || 120,
+      total: validQty * unitRate,
+      batch: med.batch || 'B-902',
+      maxStock: liveStock
+    }]);
     setSelectedMedForQty(null);
     setShowItemModal(false);
   };
 
   const updateCartQty = (id: string, qty: number, explicitSaleType?: 'full' | 'loose') => {
-    setCart(cart.map(item => {
+    setCart(prevCart => prevCart.map(item => {
       if (item.id === id) {
         const activeSaleType = explicitSaleType || item.saleType || 'full';
-        const newQty = Math.max(0, qty);
-        
+        const newQty = Math.max(1, Math.floor(Number(qty) || 1));
         const ratio = item.packingRatio || 1;
+        const liveStock = getLiveStock(item.name, item.maxStock);
+        const otherBaseQty = prevCart
+          .filter(c => c.id !== id && c.name.toLowerCase() === item.name.toLowerCase())
+          .reduce((sum, c) => sum + (c.saleType === 'full' ? c.qty * (c.packingRatio || 1) : c.qty), 0);
+        const remainingStock = Math.max(0, liveStock - otherBaseQty);
         const totalBaseQty = activeSaleType === 'full' ? (newQty * ratio) : newQty;
-        
-        if (totalBaseQty > item.maxStock) {
-          alert(`Insufficient Stock! Requested equivalent of ${totalBaseQty} loose units, but only ${item.maxStock} are available in live inventory.`);
-          const maxAllowedQty = activeSaleType === 'full' ? Math.floor(item.maxStock / ratio) : item.maxStock;
+
+        if (totalBaseQty > remainingStock) {
+          alert(`Insufficient Stock! Remaining available stock for "${item.name}" is ${remainingStock} ${item.looseUnit || 'unit'}(s).`);
+          const maxAllowedQty = Math.max(1, activeSaleType === 'full' ? Math.floor(remainingStock / ratio) : remainingStock);
+          if (remainingStock <= 0 || (activeSaleType === 'full' && Math.floor(remainingStock / ratio) < 1)) {
+            const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
+            return {
+              ...item,
+              maxStock: liveStock,
+              saleType: activeSaleType,
+              qty: item.qty,
+              total: item.qty * unitRate
+            };
+          }
           const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
           return {
             ...item,
+            maxStock: liveStock,
             saleType: activeSaleType,
             qty: maxAllowedQty,
             total: maxAllowedQty * unitRate
           };
         }
-        
+
         const unitRate = activeSaleType === 'full' ? item.price : (item.price / ratio);
         return {
           ...item,
+          maxStock: liveStock,
           saleType: activeSaleType,
           qty: newQty,
           total: newQty * unitRate
         };
       }
       return item;
-    }).filter(item => item.qty > 0));
+    }));
   };
 
   const removeFromCart = (id: string) => {
     setCart(cart.filter(item => item.id !== id));
   };
+
+  const subtotal = cart.reduce((sum, item) => sum + item.total, 0);
+  const effectiveDiscount = Math.min(subtotal, Math.max(0, Number(discount) || 0));
+  const finalTotal = Math.max(0, Math.round(subtotal - effectiveDiscount));
 
   const handleCompleteSale = () => {
     if (!selectedPatient) {
@@ -968,12 +1034,18 @@ function PharmacyBilling() {
       return;
     }
 
-    // Verify all items have adequate stock
+    // Verify combined stock per medicine across full + loose cart items
+    const requestedByMedicine = new Map<string, number>();
     for (const item of cart) {
-      const stockItem = inventory.find((inv: any) => inv.name.toLowerCase() === item.name.toLowerCase());
+      const key = item.name.toLowerCase();
       const neededBaseQty = item.saleType === 'full' ? (item.qty * (item.packingRatio || 1)) : item.qty;
-      if (!stockItem || neededBaseQty > stockItem.stock) {
-        alert(`Stock mismatch! Available stock for "${item.name}" is ${stockItem ? stockItem.stock : 0} units, but your cart has requested equivalent of ${neededBaseQty}.`);
+      requestedByMedicine.set(key, (requestedByMedicine.get(key) || 0) + neededBaseQty);
+    }
+
+    for (const [medKey, totalNeeded] of requestedByMedicine.entries()) {
+      const stockItem = inventory.find((inv: any) => inv.name.toLowerCase() === medKey);
+      if (!stockItem || totalNeeded > Number(stockItem.stock || 0)) {
+        alert(`Stock mismatch! Available stock for "${stockItem?.name || medKey}" is ${stockItem ? stockItem.stock : 0} units, but your cart requests ${totalNeeded}.`);
         return;
       }
     }
@@ -1004,7 +1076,7 @@ function PharmacyBilling() {
       items: cart.length,
       itemsCount: cart.length,
       subtotal,
-      discount,
+      discount: Number(effectiveDiscount.toFixed(2)),
       total: finalTotal,
       totalAmount: finalTotal,
       payment: paymentMode,
@@ -1032,9 +1104,6 @@ function PharmacyBilling() {
     setPatientSearchInput('');
     setSaleReceiptForPrint(newSale);
   };
-
-  const subtotal = cart.reduce((sum, item) => sum + item.total, 0);
-  const finalTotal = Math.max(0, Math.round(subtotal - discount));
 
   // Filtered patients for dropdown
   const filteredPatients = patientsList.filter(p => {
@@ -1065,7 +1134,7 @@ function PharmacyBilling() {
              onClick={() => setBillingMode('retail')}
              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
                billingMode === 'retail' 
-                 ? 'bg-white text-slate-800 shadow-md scale-102' 
+                 ? 'bg-white text-slate-800 shadow-md scale-[1.02]' 
                  : 'text-slate-500 hover:text-slate-700'
              }`}
            >
@@ -1075,7 +1144,7 @@ function PharmacyBilling() {
              onClick={() => setBillingMode('hospital')}
              className={`flex-1 py-2.5 text-xs font-bold rounded-xl transition-all flex items-center justify-center gap-2 ${
                billingMode === 'hospital' 
-                 ? 'bg-white text-slate-800 shadow-md scale-102' 
+                 ? 'bg-white text-slate-800 shadow-md scale-[1.02]' 
                  : 'text-slate-500 hover:text-slate-700'
              }`}
            >
@@ -1129,7 +1198,7 @@ function PharmacyBilling() {
                 </button>
               </div>
             ) : (
-              <div className="relative">
+              <div ref={patientDropdownRef} className="relative">
                 <div className="relative">
                   <ICONS.Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
                   <input 
@@ -1276,7 +1345,7 @@ function PharmacyBilling() {
                         {canSplit && (
                            <div className="flex flex-col">
                               <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider mb-1">Billing Unit</p>
-                              <div className="bg-slate-250/20 p-0.5 border border-slate-200/50 rounded-lg flex shadow-inner">
+                              <div className="bg-slate-200/60 p-0.5 border border-slate-200/50 rounded-lg flex shadow-inner">
                                  <button
                                     onClick={() => updateCartQty(item.id, item.qty, 'full')}
                                     className={`px-2.5 py-1 text-[10px] font-bold rounded-md transition-all ${
@@ -1312,12 +1381,34 @@ function PharmacyBilling() {
                            <p className="text-[9px] text-slate-400 font-black uppercase tracking-wider mb-1">
                               Qty ({item.saleType === 'full' ? item.sellingUnit : item.looseUnit}s)
                            </p>
-                           <input 
-                             type="number" 
-                             value={item.qty} 
-                             onChange={(e) => updateCartQty(item.id, Number(e.target.value))}
-                             className="w-14 bg-white border border-slate-200 rounded px-1.5 py-1 text-center text-xs font-bold font-mono" 
-                           />
+                           <div className="inline-flex items-center gap-1">
+                             <button
+                               type="button"
+                               onClick={() => updateCartQty(item.id, Math.max(1, item.qty - 1))}
+                               className="w-6 h-7 bg-white border border-slate-200 rounded text-xs font-bold text-slate-600 hover:bg-slate-100"
+                             >
+                               -
+                             </button>
+                             <input 
+                               type="number"
+                               min="1"
+                               value={item.qty} 
+                               onChange={(e) => {
+                                 const parsed = parseInt(e.target.value, 10);
+                                 if (!isNaN(parsed) && parsed >= 1) {
+                                   updateCartQty(item.id, parsed);
+                                 }
+                               }}
+                               className="w-12 h-7 bg-white border border-slate-200 rounded px-1 text-center text-xs font-bold font-mono" 
+                             />
+                             <button
+                               type="button"
+                               onClick={() => updateCartQty(item.id, item.qty + 1)}
+                               className="w-6 h-7 bg-white border border-slate-200 rounded text-xs font-bold text-slate-600 hover:bg-slate-100"
+                             >
+                               +
+                             </button>
+                           </div>
                            {canSplit && (
                              <p className="text-[8px] text-indigo-500 font-bold mt-1 uppercase tracking-tighter">
                                 Deducts {stockDeducted} {item.looseUnit}s
@@ -1357,9 +1448,10 @@ function PharmacyBilling() {
                <div className="flex justify-between text-sm items-center">
                   <span className="text-slate-500">Discount (₹)</span>
                   <input 
-                    type="number" 
+                    type="number"
+                    min="0"
                     value={discount} 
-                    onChange={(e) => setDiscount(Number(e.target.value))}
+                    onChange={(e) => setDiscount(Math.max(0, Number(e.target.value) || 0))}
                     className="w-20 bg-slate-50 border border-slate-100 rounded-lg px-2 py-1 text-right text-xs font-bold text-slate-700 outline-none font-mono" 
                   />
                </div>
@@ -1413,7 +1505,7 @@ function PharmacyBilling() {
                   <h3 className="font-bold text-slate-800">Select Medicine</h3>
                   <p className="text-xs text-slate-400 mt-1">Live Stock levels across overall database</p>
                 </div>
-                <button onClick={() => setShowItemModal(false)} className="text-slate-400 hover:text-slate-600">
+                <button onClick={() => { setShowItemModal(false); setSelectedMedForQty(null); }} className="text-slate-400 hover:text-slate-600">
                   <ICONS.Plus className="rotate-45" size={20} />
                 </button>
               </div>
@@ -1422,7 +1514,7 @@ function PharmacyBilling() {
               <div className="p-4 bg-slate-50 border-b border-slate-100">
                 <input 
                   autoFocus
-                  className="w-full bg-white border border-slate-250 py-2.5 px-4 text-xs rounded-xl shadow-inner font-medium outline-none text-slate-700"
+                  className="w-full bg-white border border-slate-200 py-2.5 px-4 text-xs rounded-xl shadow-inner font-medium outline-none text-slate-700"
                   placeholder="Filter by name, category or salt compound..."
                   value={searchTerm}
                   onChange={e => setSearchTerm(e.target.value)}
@@ -1465,7 +1557,7 @@ function PharmacyBilling() {
 
                       <div className="bg-slate-50 p-3 rounded-2xl border border-slate-100">
                          <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">Batch & Expiry</p>
-                         <p className="text-xs font-black text-slate-705 mt-1">Batch: {selectedMedForQty.batch}</p>
+                         <p className="text-xs font-black text-slate-700 mt-1">Batch: {selectedMedForQty.batch}</p>
                          <p className="text-[9px] text-slate-500 font-bold mt-1">Expiry: {selectedMedForQty.expiry}</p>
                       </div>
                    </div>
@@ -1605,13 +1697,13 @@ function PharmacyBilling() {
                            onClick={() => setSelectedMedForQty(med)}
                            className={`w-full text-left p-4 rounded-2xl border transition-all group flex justify-between items-center ${
                              isOutOfStock 
-                               ? 'bg-slate-55 border-slate-200 opacity-60 cursor-not-allowed' 
+                               ? 'bg-slate-50 border-slate-200 opacity-60 cursor-not-allowed' 
                                : 'border-slate-100 hover:border-brand-primary hover:bg-brand-primary/5'
                            }`}
                          >
                            <div className="flex-1">
                              <div className="flex items-center gap-1.5 flex-wrap">
-                               <span className="text-sm font-bold text-slate-705 group-hover:text-brand-primary transition-colors">{med.name}</span>
+                               <span className="text-sm font-bold text-slate-700 group-hover:text-brand-primary transition-colors">{med.name}</span>
                                {med.packingRatio && med.packingRatio > 1 && (
                                  <span className="bg-amber-100 text-amber-800 text-[8px] font-black uppercase px-1.5 py-0.5 rounded border border-amber-200 animate-pulse">
                                    Can Sell Loose
@@ -1627,13 +1719,13 @@ function PharmacyBilling() {
                              )}
                            </div>
                            <div className="text-right whitespace-nowrap shrink-0">
-                             <span className="block text-sm font-black text-slate-808 font-mono">₹{med.price ?? 120}</span>
+                             <span className="block text-sm font-black text-slate-800 font-mono">₹{med.price ?? 120}</span>
                              <span className={`inline-block py-0.5 px-2 rounded-lg text-[9px] font-black uppercase tracking-wider mt-1.5 ${
                                isOutOfStock 
-                                 ? 'bg-red-100 text-red-650' 
+                                 ? 'bg-red-100 text-red-600' 
                                  : isLowStock 
-                                   ? 'bg-amber-100 text-amber-700 animate-pulse'
-                                   : 'bg-green-100 text-green-708'
+                                   ? 'bg-amber-100 text-amber-700 animate-pulse' 
+                                   : 'bg-green-100 text-emerald-700'
                              }`}>
                                {isOutOfStock ? 'No Stock' : (
                                  med.packingRatio && med.packingRatio > 1 ? (
@@ -1769,7 +1861,7 @@ function PharmacyBilling() {
                   )}
                   <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
                     <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}.00</span>
+                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
@@ -1812,10 +1904,28 @@ function PharmacyBilling() {
   );
 }
 
+function parseSaleDate(rawDate: any): Date | null {
+  if (!rawDate) return null;
+  const s = String(rawDate).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) {
+    const d = new Date(s.slice(0, 10) + 'T00:00:00');
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const slashMatch = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slashMatch) {
+    const d = new Date(Number(slashMatch[3]), Number(slashMatch[2]) - 1, Number(slashMatch[1]));
+    return isNaN(d.getTime()) ? null : d;
+  }
+  const parsed = new Date(s);
+  return isNaN(parsed.getTime()) ? null : parsed;
+}
+
 function SalesRegister() {
   const settings = getHospitalSettings();
   const [saleReceiptForPrint, setSaleReceiptForPrint] = useState<any | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [allSales, setAllSales] = useState(() => getPharmacySales());
 
   useEffect(() => {
@@ -1824,13 +1934,28 @@ function SalesRegister() {
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
 
-  const filteredSales = allSales.filter((s: any) => 
-    (s.patient || s.patientName || '').toLowerCase().includes(searchTerm.toLowerCase()) || 
-    (s.billNo || s.id || '').toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredSales = allSales.filter((s: any) => {
+    const matchesSearch =
+      (s.patient || s.patientName || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+      (s.billNo || s.id || '').toLowerCase().includes(searchTerm.toLowerCase());
+    if (!matchesSearch) return false;
+    if (!fromDate && !toDate) return true;
+    const saleDate = parseSaleDate(s.date);
+    if (!saleDate) return false;
+    const saleDay = new Date(saleDate.getFullYear(), saleDate.getMonth(), saleDate.getDate()).getTime();
+    if (fromDate) {
+      const from = new Date(fromDate + 'T00:00:00').getTime();
+      if (saleDay < from) return false;
+    }
+    if (toDate) {
+      const to = new Date(toDate + 'T00:00:00').getTime();
+      if (saleDay > to) return false;
+    }
+    return true;
+  });
 
-  const totalSalesAmount = allSales.reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
-  const cashSalesAmount = allSales
+  const totalSalesAmount = filteredSales.reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
+  const cashSalesAmount = filteredSales
     .filter((s: any) => (s.payment || s.paymentMode || 'Cash').toLowerCase().includes('cash'))
     .reduce((sum: number, s: any) => sum + Number(s.total ?? s.totalAmount ?? 0), 0);
   const digitalSalesAmount = Math.max(0, totalSalesAmount - cashSalesAmount);
@@ -1868,11 +1993,20 @@ function SalesRegister() {
           <h3 className="font-bold text-slate-800">Pharmacy Sales Register</h3>
           <p className="text-xs text-slate-500">Track daily billing and revenue performance</p>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2 items-center">
           <div className="flex bg-slate-50 border border-slate-200 rounded-xl overflow-hidden">
-             <input type="date" className="p-2 text-xs bg-transparent outline-none border-r border-slate-200" />
-             <input type="date" className="p-2 text-xs bg-transparent outline-none" />
+             <input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} className="p-2 text-xs bg-transparent outline-none border-r border-slate-200" />
+             <input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} className="p-2 text-xs bg-transparent outline-none" />
           </div>
+          {(fromDate || toDate) && (
+            <button
+              type="button"
+              onClick={() => { setFromDate(''); setToDate(''); }}
+              className="px-2.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-xl text-xs font-bold"
+            >
+              Clear
+            </button>
+          )}
           <div className="relative">
              <ICONS.Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
              <input 
@@ -1899,7 +2033,7 @@ function SalesRegister() {
          </div>
          <div className="p-6 bg-slate-50 rounded-3xl border border-slate-100">
             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Total Bills</p>
-            <p className="text-2xl font-black text-slate-800">{allSales.length}</p>
+            <p className="text-2xl font-black text-slate-800">{filteredSales.length}</p>
          </div>
          <div className="p-6 bg-brand-primary/5 rounded-3xl border border-brand-primary/10">
             <p className="text-[10px] font-black text-brand-primary uppercase tracking-widest mb-1">Cash Collection</p>
@@ -2085,7 +2219,7 @@ function SalesRegister() {
                   )}
                   <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
                     <span>Total Net Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString()}.00</span>
+                    <span className="font-mono text-emerald-600 text-lg">₹{Number(saleReceiptForPrint.total ?? saleReceiptForPrint.totalAmount ?? 0).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                   </div>
                 </div>
 
