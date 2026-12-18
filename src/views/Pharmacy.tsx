@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
-import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings, getDoctors, getIPDAdmissions } from '../lib/store';
+import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings, getDoctors, getIPDAdmissions, getPharmacyVendors, savePharmacyVendor, getMedicineUnits, saveMedicineUnit, savePurchaseEntry } from '../lib/store';
 
 export default function Pharmacy() {
   const navigate = useNavigate();
@@ -84,47 +84,130 @@ const getStoredMasterMedicines = () => {
 function MedicineMaster() {
   const [searchQuery, setSearchQuery] = useState('');
   const [medicines, setMedicines] = useState(() => getStoredMasterMedicines());
+  const [unitsList, setUnitsList] = useState<string[]>(() => getMedicineUnits());
 
   const [showAdd, setShowAdd] = useState(false);
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [newMed, setNewMed] = useState({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
 
-  const handleAdd = () => {
-    if (!newMed.product.trim()) return;
-    const updated = [{ ...newMed, product: newMed.product.trim() }, ...medicines];
-    setMedicines(updated);
-    localStorage.setItem('pharmacy_master_medicines', JSON.stringify(updated));
-    setShowAdd(false);
-    setNewMed({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: 'Strips' });
-    alert('Medicine added to Master list successfully.');
+  // Add Unit modal & inline state
+  const [showAddUnitModal, setShowAddUnitModal] = useState(false);
+  const [showInlineUnitInput, setShowInlineUnitInput] = useState(false);
+  const [customUnitInput, setCustomUnitInput] = useState('');
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setMedicines(getStoredMasterMedicines());
+      setUnitsList(getMedicineUnits());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const handleSaveCustomUnit = (selectInForm = false) => {
+    const clean = customUnitInput.trim();
+    if (!clean) {
+      alert('Please enter a unit name (e.g. Bottle, Vial, Strips, Drops).');
+      return;
+    }
+    const updatedUnits = saveMedicineUnit(clean);
+    setUnitsList(updatedUnits);
+    if (selectInForm) {
+      setNewMed(prev => ({ ...prev, unit: clean }));
+    }
+    setCustomUnitInput('');
+    setShowInlineUnitInput(false);
+    setShowAddUnitModal(false);
   };
 
-  const filteredMedicines = medicines.filter(med => 
-    med.product.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    med.generic.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    med.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
-    med.hsn.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const handleOpenAddModal = () => {
+    setEditingIndex(null);
+    setNewMed({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: unitsList[0] || 'Strips' });
+    setShowInlineUnitInput(false);
+    setCustomUnitInput('');
+    setShowAdd(true);
+  };
+
+  const handleOpenEditModal = (med: any, idx: number) => {
+    setEditingIndex(idx);
+    if (med.unit && !unitsList.some(u => u.toLowerCase() === String(med.unit).toLowerCase())) {
+      setUnitsList(saveMedicineUnit(med.unit));
+    }
+    setNewMed({
+      category: med.category || 'Tablet',
+      product: med.product || '',
+      generic: med.generic || '',
+      hsn: med.hsn || '3004',
+      boxSize: med.boxSize || '10x10',
+      unit: med.unit || unitsList[0] || 'Strips'
+    });
+    setShowInlineUnitInput(false);
+    setCustomUnitInput('');
+    setShowAdd(true);
+  };
+
+  const handleSaveMed = () => {
+    if (!newMed.product.trim()) {
+      alert('Please enter Product Name.');
+      return;
+    }
+    const formatted = { ...newMed, product: newMed.product.trim(), unit: newMed.unit || 'Strips' };
+    let updated: any[];
+    if (editingIndex !== null && editingIndex >= 0 && editingIndex < medicines.length) {
+      updated = medicines.map((m: any, idx: number) => (idx === editingIndex ? formatted : m));
+    } else {
+      updated = [formatted, ...medicines];
+    }
+    setMedicines(updated);
+    localStorage.setItem('pharmacy_master_medicines', JSON.stringify(updated));
+    window.dispatchEvent(new Event('storage'));
+    setShowAdd(false);
+    setEditingIndex(null);
+    setNewMed({ category: 'Tablet', product: '', generic: '', hsn: '3004', boxSize: '10x10', unit: unitsList[0] || 'Strips' });
+  };
+
+  const filteredMedicines = medicines
+    .map((med: any, originalIndex: number) => ({ med, originalIndex }))
+    .filter(({ med }: any) =>
+      med.product.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      med.generic.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      med.category.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      med.hsn.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      (med.unit || '').toLowerCase().includes(searchQuery.toLowerCase())
+    );
 
   return (
     <div className="p-8">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <h3 className="font-bold text-slate-800 text-lg">Medicine Master List</h3>
-          <p className="text-xs text-slate-500">Manage your product catalog, generic compositions, and HSN codes</p>
+          <p className="text-xs text-slate-500">Manage your product catalog, units, generic compositions, and HSN codes</p>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="relative">
             <ICONS.Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
             <input 
               type="text"
-              placeholder="Search product, salt or HSN..."
+              placeholder="Search product, salt, unit or HSN..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
               className="bg-slate-50 border border-slate-200 rounded-xl py-2 pl-9 pr-4 text-xs w-64 outline-none focus:border-brand-primary focus:bg-white transition-all"
             />
           </div>
+          <button
+            type="button"
+            onClick={() => {
+              setCustomUnitInput('');
+              setShowAddUnitModal(true);
+            }}
+            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 rounded-xl text-xs font-bold transition-all shrink-0 flex items-center gap-1.5"
+          >
+            <ICONS.Plus size={14} />
+            Add Unit
+          </button>
           <button 
-            onClick={() => setShowAdd(true)}
+            type="button"
+            onClick={handleOpenAddModal}
             className="px-5 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all shrink-0 flex items-center gap-1.5"
           >
             <ICONS.Plus size={14} />
@@ -140,13 +223,14 @@ function MedicineMaster() {
               <th className="px-6 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Product Details</th>
               <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Category</th>
               <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Generic (Salt)</th>
-              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Box/Unit</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest">Box / Unit</th>
               <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">HSN</th>
+              <th className="px-4 py-4 text-[10px] font-bold text-slate-400 uppercase tracking-widest text-right">Action</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-50">
-            {filteredMedicines.map((med, i) => (
-              <tr key={i} className="hover:bg-slate-50/50 transition-colors group">
+            {filteredMedicines.map(({ med, originalIndex }: any) => (
+              <tr key={originalIndex} className="hover:bg-slate-50/50 transition-colors group">
                 <td className="px-6 py-4">
                   <p className="text-sm font-bold text-slate-700 group-hover:text-brand-primary transition-colors">{med.product}</p>
                 </td>
@@ -156,14 +240,23 @@ function MedicineMaster() {
                 <td className="px-4 py-4 text-xs text-slate-500 italic font-medium">{med.generic}</td>
                 <td className="px-4 py-4">
                   <p className="text-xs font-bold text-slate-600">{med.boxSize}</p>
-                  <p className="text-[10px] text-slate-400">{med.unit}</p>
+                  <span className="inline-block mt-0.5 px-2 py-0.5 rounded bg-indigo-50 text-indigo-700 text-[10px] font-bold">{med.unit || 'Strips'}</span>
                 </td>
                 <td className="px-4 py-4 text-right font-mono text-xs text-slate-500 font-bold">{med.hsn}</td>
+                <td className="px-4 py-4 text-right">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenEditModal(med, originalIndex)}
+                    className="px-3 py-1 bg-slate-100 hover:bg-brand-primary hover:text-white text-slate-600 rounded-lg text-[11px] font-bold transition-all"
+                  >
+                    Edit
+                  </button>
+                </td>
               </tr>
             ))}
             {filteredMedicines.length === 0 && (
               <tr>
-                <td colSpan={5} className="py-12 text-center text-slate-400 text-xs italic">
+                <td colSpan={6} className="py-12 text-center text-slate-400 text-xs italic">
                   No medicine matching "{searchQuery}" found in Master catalog.
                 </td>
               </tr>
@@ -172,7 +265,7 @@ function MedicineMaster() {
         </table>
       </div>
 
-      {/* Add Medicine Modal */}
+      {/* Add / Edit Medicine Modal */}
       <AnimatePresence>
         {showAdd && (
           <motion.div 
@@ -184,7 +277,9 @@ function MedicineMaster() {
               className="bg-white rounded-3xl w-full max-w-xl shadow-2xl overflow-hidden"
             >
               <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-                <h3 className="font-bold text-slate-800">Add New Medicine to Master</h3>
+                <h3 className="font-bold text-slate-800">
+                  {editingIndex !== null ? 'Edit Medicine in Master' : 'Add New Medicine to Master'}
+                </h3>
                 <button onClick={() => setShowAdd(false)} className="text-slate-400 hover:text-slate-600">
                   <ICONS.Plus className="rotate-45" size={20} />
                 </button>
@@ -193,7 +288,7 @@ function MedicineMaster() {
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Product Name</label>
                   <input 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-primary/10 border-none outline-none transition-all" 
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm focus:ring-2 focus:ring-brand-primary/10 border border-slate-200 outline-none transition-all" 
                     placeholder="e.g. Moxikind-CV 625"
                     value={newMed.product}
                     onChange={e => setNewMed({...newMed, product: e.target.value})}
@@ -202,7 +297,7 @@ function MedicineMaster() {
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Category</label>
                   <select 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border-none outline-none"
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none"
                     value={newMed.category}
                     onChange={e => setNewMed({...newMed, category: e.target.value})}
                   >
@@ -218,7 +313,7 @@ function MedicineMaster() {
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">HSN Code</label>
                   <input 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border-none outline-none" 
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none" 
                     placeholder="3004"
                     value={newMed.hsn}
                     onChange={e => setNewMed({...newMed, hsn: e.target.value})}
@@ -227,7 +322,7 @@ function MedicineMaster() {
                 <div className="col-span-2">
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Generic / Salt Name</label>
                   <input 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border-none outline-none italic" 
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none italic" 
                     placeholder="e.g. Amoxicillin + Clavulanic Acid"
                     value={newMed.generic}
                     onChange={e => setNewMed({...newMed, generic: e.target.value})}
@@ -236,34 +331,131 @@ function MedicineMaster() {
                 <div>
                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Box Size</label>
                   <input 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border-none outline-none" 
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none" 
                     placeholder="e.g. 10x10"
                     value={newMed.boxSize}
                     onChange={e => setNewMed({...newMed, boxSize: e.target.value})}
                   />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Unit</label>
-                  <input 
-                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border-none outline-none" 
-                    placeholder="e.g. Strips / Bottle / Ml"
+                  <div className="flex items-center justify-between mb-1.5">
+                    <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest">Unit</label>
+                    <button
+                      type="button"
+                      onClick={() => setShowInlineUnitInput(v => !v)}
+                      className="text-[10px] font-bold text-brand-primary hover:underline"
+                    >
+                      {showInlineUnitInput ? 'Cancel' : '+ Add New Unit'}
+                    </button>
+                  </div>
+                  <select
+                    className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none font-medium text-slate-700"
                     value={newMed.unit}
-                    onChange={e => setNewMed({...newMed, unit: e.target.value})}
-                  />
+                    onChange={e => setNewMed({ ...newMed, unit: e.target.value })}
+                  >
+                    <option value="">Select Unit</option>
+                    {unitsList.map((u) => (
+                      <option key={u} value={u}>{u}</option>
+                    ))}
+                  </select>
+                  {showInlineUnitInput && (
+                    <div className="mt-2 flex gap-1.5">
+                      <input
+                        type="text"
+                        value={customUnitInput}
+                        onChange={(e) => setCustomUnitInput(e.target.value)}
+                        placeholder="New unit (e.g. Spray)"
+                        className="flex-1 bg-white border border-slate-300 rounded-lg px-2.5 py-1.5 text-xs font-medium outline-none focus:border-brand-primary"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleSaveCustomUnit(true)}
+                        className="px-3 py-1.5 bg-brand-primary text-white rounded-lg text-[11px] font-bold hover:opacity-90"
+                      >
+                        Add
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="p-6 bg-slate-50 border-t border-slate-100 flex gap-3">
                 <button 
+                  type="button"
                   onClick={() => setShowAdd(false)}
                   className="flex-1 py-3 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-500 hover:bg-slate-50 transition-all font-display"
                 >
                   Cancel
                 </button>
                 <button 
-                  onClick={handleAdd}
+                  type="button"
+                  onClick={handleSaveMed}
                   className="flex-1 py-3 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20 hover:scale-105 transition-all font-display"
                 >
-                  Save Product to Master
+                  {editingIndex !== null ? 'Update Product in Master' : 'Save Product to Master'}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Standalone Add Unit Modal */}
+      <AnimatePresence>
+        {showAddUnitModal && (
+          <motion.div
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm z-[110] flex items-center justify-center p-6"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 15 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 15 }}
+              className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden"
+            >
+              <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="font-bold text-slate-800">Add Medicine Unit</h3>
+                  <p className="text-xs text-slate-500 mt-0.5">Added units immediately appear in all Unit dropdowns</p>
+                </div>
+                <button onClick={() => setShowAddUnitModal(false)} className="text-slate-400 hover:text-slate-600">
+                  <ICONS.Plus className="rotate-45" size={20} />
+                </button>
+              </div>
+              <div className="p-6 space-y-4">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Unit Name</label>
+                  <input
+                    autoFocus
+                    type="text"
+                    value={customUnitInput}
+                    onChange={(e) => setCustomUnitInput(e.target.value)}
+                    placeholder="e.g. Bottle, Vial, Spray, Kit, Pouch"
+                    className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-medium outline-none focus:border-brand-primary"
+                  />
+                </div>
+                <div>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">Available Dropdown Units</p>
+                  <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto">
+                    {unitsList.map((u) => (
+                      <span key={u} className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-lg text-[11px] font-bold">
+                        {u}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="p-5 bg-slate-50 border-t border-slate-100 flex gap-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAddUnitModal(false)}
+                  className="flex-1 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-500"
+                >
+                  Close
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleSaveCustomUnit(false)}
+                  className="flex-1 py-2.5 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20"
+                >
+                  Save Unit
                 </button>
               </div>
             </motion.div>
@@ -288,9 +480,13 @@ function StockInventory() {
   const [editLoose, setEditLoose] = useState(0);
   const [editSellingUnit, setEditSellingUnit] = useState('Strip');
   const [editLooseUnit, setEditLooseUnit] = useState('Tablet');
+  const [unitsList, setUnitsList] = useState<string[]>(() => getMedicineUnits());
 
   useEffect(() => {
-    const handleStorage = () => setInventory(getPharmacyInventory());
+    const handleStorage = () => {
+      setInventory(getPharmacyInventory());
+      setUnitsList(getMedicineUnits());
+    };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, []);
@@ -479,21 +675,33 @@ function StockInventory() {
                      <div className="grid grid-cols-3 gap-3">
                         <div>
                            <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Selling Unit</label>
-                           <input 
-                             type="text" 
+                           <select
                              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-700 outline-none focus:border-brand-primary"
                              value={editSellingUnit}
                              onChange={(e) => setEditSellingUnit(e.target.value)}
-                           />
+                           >
+                             {!unitsList.includes(editSellingUnit) && editSellingUnit && (
+                               <option value={editSellingUnit}>{editSellingUnit}</option>
+                             )}
+                             {unitsList.map((u) => (
+                               <option key={`sell-${u}`} value={u}>{u}</option>
+                             ))}
+                           </select>
                         </div>
                         <div>
                            <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Loose Unit</label>
-                           <input 
-                             type="text" 
+                           <select
                              className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-xs font-bold text-slate-700 outline-none focus:border-brand-primary"
                              value={editLooseUnit}
                              onChange={(e) => setEditLooseUnit(e.target.value)}
-                           />
+                           >
+                             {!unitsList.includes(editLooseUnit) && editLooseUnit && (
+                               <option value={editLooseUnit}>{editLooseUnit}</option>
+                             )}
+                             {unitsList.map((u) => (
+                               <option key={`loose-${u}`} value={u}>{u}</option>
+                             ))}
+                           </select>
                         </div>
                         <div>
                            <label className="block text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1.5">Packing Ratio</label>
@@ -615,18 +823,59 @@ function PurchaseEntry() {
   const [purchaseItems, setPurchaseItems] = useState<any[]>([]);
   const [showMasterList, setShowMasterList] = useState(false);
 
-  const MASTER_MEDICINES = getStoredMasterMedicines().map((m: any) => ({
+  // Vendors state
+  const [vendorsList, setVendorsList] = useState<any[]>(() => getPharmacyVendors());
+  const [selectedVendor, setSelectedVendor] = useState('');
+  const [invoiceNo, setInvoiceNo] = useState('');
+  const [invoiceDate, setInvoiceDate] = useState(() => new Date().toISOString().split('T')[0]);
+  const [gstType, setGstType] = useState('Local (SGST+CGST)');
+
+  // Add Vendor modal state
+  const [showAddVendorModal, setShowAddVendorModal] = useState(false);
+  const [newVendor, setNewVendor] = useState({ name: '', phone: '', gstin: '', address: '' });
+
+  // Master medicines synced
+  const [masterMedicines, setMasterMedicines] = useState<any[]>(() => getStoredMasterMedicines());
+
+  useEffect(() => {
+    const handleStorage = () => {
+      setVendorsList(getPharmacyVendors());
+      setMasterMedicines(getStoredMasterMedicines());
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
+  }, []);
+
+  const MASTER_MEDICINES = masterMedicines.map((m: any) => ({
     name: m.product,
     power: m.boxSize || 'Standard',
     salt: m.generic || 'Generic Compound',
-    hsn: m.hsn || '3004'
+    hsn: m.hsn || '3004',
+    category: m.category || 'Tablet',
+    unit: m.unit || 'Strips'
   }));
 
-  const addItemToPurchase = (item: { name: string; power: string; salt: string; hsn: string }) => {
+  const handleSaveNewVendor = () => {
+    if (!newVendor.name.trim()) {
+      alert('Please enter Vendor / Distributor Name.');
+      return;
+    }
+    const updated = savePharmacyVendor(newVendor);
+    setVendorsList(updated);
+    setSelectedVendor(newVendor.name.trim());
+    setNewVendor({ name: '', phone: '', gstin: '', address: '' });
+    setShowAddVendorModal(false);
+  };
+
+  const addItemToPurchase = (item: { name: string; power: string; salt: string; hsn: string; category: string; unit: string }) => {
     const newItem = {
       id: Math.random().toString(36).substr(2, 9),
       name: item.name,
       hsn: item.hsn,
+      salt: item.salt,
+      power: item.power,
+      category: item.category,
+      unit: item.unit,
       batch: 'NEW-BATCH',
       expiry: '2026-12',
       qty: 1,
@@ -659,41 +908,86 @@ function PurchaseEntry() {
   const netTotal = subtotal + gst;
 
   const handleSavePurchase = () => {
+    if (!selectedVendor) {
+      alert('Please select or add a Vendor / Distributor before saving purchase entry.');
+      return;
+    }
     if (purchaseItems.length === 0) {
       alert('No purchase items to save.');
       return;
     }
+    savePurchaseEntry({
+      id: `PUR-${Date.now().toString().slice(-6)}`,
+      vendor: selectedVendor,
+      invoiceNo: invoiceNo.trim() || `PUR-${Date.now().toString().slice(-5)}`,
+      invoiceDate,
+      gstType,
+      items: purchaseItems,
+      taxableAmt: subtotal,
+      gstAmt: gst,
+      netTotal
+    });
     addPharmacyStock(purchaseItems);
-    alert('Purchase entry saved successfully and inventory stock updated.');
+    alert(`Purchase entry saved for ${selectedVendor} and inventory stock updated.`);
     setPurchaseItems([]);
+    setInvoiceNo('');
   };
 
   return (
     <div className="grid grid-cols-12 min-h-[600px] relative">
        <div className="col-span-12 lg:col-span-9 p-8 border-r border-slate-100 overflow-y-auto">
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
              <h3 className="text-xs font-black text-slate-400 uppercase tracking-widest">New Purchase Entry (GRN)</h3>
-             <div className="flex gap-4">
-                <select className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold text-slate-600">
-                   <option>Select Vendor / Distributor</option>
-                   <option>Universal Medico Labs</option>
-                   <option>Global Eye Care Supplies</option>
+             <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={selectedVendor}
+                  onChange={(e) => setSelectedVendor(e.target.value)}
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-2 text-xs font-bold text-slate-700 outline-none focus:border-brand-primary"
+                >
+                   <option value="">Select Vendor / Distributor</option>
+                   {vendorsList.map((v: any) => (
+                     <option key={v.id || v.name} value={v.name}>
+                       {v.name}{v.phone ? ` (${v.phone})` : ''}
+                     </option>
+                   ))}
                 </select>
+                <button
+                  type="button"
+                  onClick={() => setShowAddVendorModal(true)}
+                  className="px-3.5 py-2 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-md shadow-brand-primary/20 hover:opacity-95 transition-all flex items-center gap-1.5"
+                >
+                  <ICONS.Plus size={14} />
+                  Add Vendor
+                </button>
              </div>
           </div>
 
           <div className="grid grid-cols-3 gap-6 mb-8">
              <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Invoice No</label>
-                <input className="w-full bg-slate-50 rounded-xl p-3 text-sm font-mono border border-transparent focus:border-brand-primary/20" placeholder="PUR-XXXXX" />
+                <input
+                  value={invoiceNo}
+                  onChange={(e) => setInvoiceNo(e.target.value)}
+                  className="w-full bg-slate-50 rounded-xl p-3 text-sm font-mono border border-slate-200 outline-none focus:border-brand-primary/40"
+                  placeholder="PUR-XXXXX"
+                />
              </div>
              <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Invoice Date</label>
-                <input type="date" className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-transparent focus:border-brand-primary/20" />
+                <input
+                  type="date"
+                  value={invoiceDate}
+                  onChange={(e) => setInvoiceDate(e.target.value)}
+                  className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary/40"
+                />
              </div>
              <div>
                 <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">GST Type</label>
-                <select className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-transparent focus:border-brand-primary/20">
+                <select
+                  value={gstType}
+                  onChange={(e) => setGstType(e.target.value)}
+                  className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary/40"
+                >
                    <option>Local (SGST+CGST)</option>
                    <option>Interstate (IGST)</option>
                 </select>
@@ -719,6 +1013,9 @@ function PurchaseEntry() {
                           value={item.name} 
                           onChange={(e) => updateItem(item.id, 'name', e.target.value)}
                         />
+                        {item.unit && (
+                          <span className="text-[9px] not-italic font-bold text-indigo-600 ml-1">Unit: {item.unit}</span>
+                        )}
                       </div>
                       <div className="col-span-2">
                         <div className="flex gap-1">
@@ -804,6 +1101,92 @@ function PurchaseEntry() {
           <p className="text-[9px] text-center text-slate-400 font-bold uppercase mt-4 tracking-widest">Inventory will be auto-updated</p>
        </div>
 
+       {/* Add Vendor Modal */}
+       <AnimatePresence>
+         {showAddVendorModal && (
+           <motion.div
+             initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
+             className="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-[110] flex items-center justify-center p-6"
+           >
+             <motion.div
+               initial={{ scale: 0.95, y: 15 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, y: 15 }}
+               className="bg-white rounded-3xl w-full max-w-md shadow-2xl overflow-hidden"
+             >
+               <div className="p-6 border-b border-slate-100 flex items-center justify-between">
+                 <div>
+                   <h3 className="font-bold text-slate-800">Add Pharmacy Vendor</h3>
+                   <p className="text-xs text-slate-500 mt-0.5">Save distributor details for GRN & purchase entries</p>
+                 </div>
+                 <button onClick={() => setShowAddVendorModal(false)} className="text-slate-400 hover:text-slate-600">
+                   <ICONS.Plus className="rotate-45" size={20} />
+                 </button>
+               </div>
+               <div className="p-6 space-y-4">
+                 <div>
+                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Vendor / Distributor Name *</label>
+                   <input
+                     autoFocus
+                     type="text"
+                     value={newVendor.name}
+                     onChange={(e) => setNewVendor({ ...newVendor, name: e.target.value })}
+                     placeholder="e.g. Apex Pharma Distributors"
+                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-medium outline-none focus:border-brand-primary"
+                   />
+                 </div>
+                 <div className="grid grid-cols-2 gap-3">
+                   <div>
+                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Phone / Contact</label>
+                     <input
+                       type="text"
+                       value={newVendor.phone}
+                       onChange={(e) => setNewVendor({ ...newVendor, phone: e.target.value })}
+                       placeholder="+91 98XXXXXXXX"
+                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm outline-none focus:border-brand-primary"
+                     />
+                   </div>
+                   <div>
+                     <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">GSTIN</label>
+                     <input
+                       type="text"
+                       value={newVendor.gstin}
+                       onChange={(e) => setNewVendor({ ...newVendor, gstin: e.target.value })}
+                       placeholder="09AAAAA0000A1Z5"
+                       className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm font-mono uppercase outline-none focus:border-brand-primary"
+                     />
+                   </div>
+                 </div>
+                 <div>
+                   <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Address</label>
+                   <input
+                     type="text"
+                     value={newVendor.address}
+                     onChange={(e) => setNewVendor({ ...newVendor, address: e.target.value })}
+                     placeholder="Market / City / State"
+                     className="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-sm outline-none focus:border-brand-primary"
+                   />
+                 </div>
+               </div>
+               <div className="p-5 bg-slate-50 border-t border-slate-100 flex gap-3">
+                 <button
+                   type="button"
+                   onClick={() => setShowAddVendorModal(false)}
+                   className="flex-1 py-2.5 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-500"
+                 >
+                   Cancel
+                 </button>
+                 <button
+                   type="button"
+                   onClick={handleSaveNewVendor}
+                   className="flex-1 py-2.5 bg-brand-primary text-white rounded-xl text-xs font-bold shadow-lg shadow-brand-primary/20"
+                 >
+                   Save Vendor
+                 </button>
+               </div>
+             </motion.div>
+           </motion.div>
+         )}
+       </AnimatePresence>
+
        {/* Master List Modal */}
        <AnimatePresence>
          {showMasterList && (
@@ -834,7 +1217,7 @@ function PurchaseEntry() {
                      <div className="flex justify-between items-center">
                        <div>
                          <span className="block text-sm font-bold text-slate-700 group-hover:text-brand-primary">{med.name}</span>
-                         <span className="text-[10px] text-slate-400 uppercase font-bold">{med.salt} • {med.power}</span>
+                         <span className="text-[10px] text-slate-400 uppercase font-bold">{med.salt} • {med.power} • Unit: {med.unit}</span>
                        </div>
                        <ICONS.Plus size={16} className="text-slate-200 group-hover:text-brand-primary" />
                      </div>

@@ -66,6 +66,15 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
   const doctorDegree = (matchedDoctorObj?.qualification || '').trim();
   const doctorSpec = (matchedDoctorObj?.spec || '').trim();
 
+  // Resolve patient address cleanly
+  const initialAddress = livePatient?.address || patient?.address || '';
+  const [patientAddress, setPatientAddress] = useState<string>(initialAddress);
+  const [isEditingAddress, setIsEditingAddress] = useState<boolean>(false);
+
+  useEffect(() => {
+    setPatientAddress(livePatient?.address || patient?.address || '');
+  }, [livePatient?.id, livePatient?.address]);
+
   // Vitals state — strictly uses stored vitals or blank (never auto-generates fake numbers)
   const [vitals, setVitals] = useState({
     bp: livePatient?.vitals?.bp || '',
@@ -85,6 +94,7 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
       await savePatient({
         ...matchedStorePatient,
         doctor: selectedDoctorName,
+        address: patientAddress.trim(),
         vitals: null,
       });
       setSaveFeedback('Vitals deleted');
@@ -94,14 +104,34 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
 
   const handleSaveVitalsAndDoctor = async () => {
     setIsEditingVitals(false);
+    setIsEditingAddress(false);
     if (matchedStorePatient) {
       const hasAnyVital = Object.values(vitals).some(v => String(v || '').trim() !== '');
       await savePatient({
         ...matchedStorePatient,
         doctor: selectedDoctorName,
+        address: patientAddress.trim(),
         vitals: hasAnyVital ? vitals : null,
       });
       setSaveFeedback('Saved to patient record');
+      setTimeout(() => setSaveFeedback(''), 2500);
+    } else {
+      setSaveFeedback('Updated on prescription');
+      setTimeout(() => setSaveFeedback(''), 2500);
+    }
+  };
+
+  const handleSaveAddressOnly = async () => {
+    setIsEditingAddress(false);
+    if (matchedStorePatient) {
+      await savePatient({
+        ...matchedStorePatient,
+        address: patientAddress.trim(),
+      });
+      setSaveFeedback('Address saved');
+      setTimeout(() => setSaveFeedback(''), 2500);
+    } else {
+      setSaveFeedback('Address updated');
       setTimeout(() => setSaveFeedback(''), 2500);
     }
   };
@@ -201,22 +231,22 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
         <div className="flex-1 overflow-y-auto p-12 print:p-0 print-content print:overflow-visible">
           <div className="w-full border-2 border-slate-900 min-h-[800px] flex flex-col bg-white print:min-h-0">
             {/* Header */}
-            <div className="p-8 border-b-2 border-slate-900 flex justify-between items-start">
-              <div className="flex items-start gap-4">
+            <div className="p-8 border-b-4 border-slate-900 flex justify-between items-center gap-6 bg-white">
+              <div className="flex items-center gap-6">
                 {settings.logoUrl && (
-                  <img src={settings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[180px] object-contain rounded-lg border border-slate-200 p-1 bg-white shrink-0" />
+                  <img src={settings.logoUrl} alt="Hospital Logo" className="h-24 w-24 max-w-[220px] object-contain rounded-xl border-2 border-slate-300 p-1.5 bg-white shrink-0 shadow-sm" />
                 )}
                 <div>
-                  <h1 className="text-3xl font-black text-slate-900 tracking-tighter uppercase italic">{settings.hospitalName || 'Anand Hospital & Eye Care Center'}</h1>
-                  <div className="mt-2 text-[10px] text-slate-500 space-y-0.5 font-bold uppercase tracking-wider">
+                  <h1 className="text-4xl font-black text-slate-950 tracking-tight uppercase leading-tight">{settings.hospitalName || 'Anand Hospital & Eye Care Center'}</h1>
+                  <div className="mt-2.5 text-xs text-slate-700 space-y-1 font-extrabold uppercase tracking-wider">
                     <p>{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
                     <p>Phone: {settings.phoneNumbers || '+91 7015022218'} | {settings.primaryEmail || 'info@anand.com'}</p>
                   </div>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <h2 className="text-lg font-black text-slate-800 uppercase tracking-widest border-b-2 border-brand-primary inline-block mb-2">Prescription</h2>
-                <p className="text-xs font-bold text-slate-400">DATE: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                <h2 className="text-2xl font-black text-slate-950 uppercase tracking-widest border-b-4 border-brand-primary inline-block pb-0.5 mb-2">Prescription</h2>
+                <p className="text-xs font-extrabold text-slate-700">DATE: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
               </div>
             </div>
 
@@ -244,6 +274,50 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                 )}
                 {doctorSpec && (
                   <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">{doctorSpec}</p>
+                )}
+              </div>
+              <div className="col-span-4 px-4 py-3 border-t-2 border-slate-900 bg-white/70 flex items-center justify-between gap-4">
+                <div className="flex-1 flex flex-wrap items-center gap-2">
+                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider shrink-0">Patient Address:</span>
+                  {isEditingAddress || isEditingVitals ? (
+                    <>
+                      <div className="flex items-center gap-2 flex-1 max-w-2xl print:hidden">
+                        <input
+                          type="text"
+                          value={patientAddress}
+                          onChange={(e) => setPatientAddress(e.target.value)}
+                          placeholder="Enter patient residential address..."
+                          className="flex-1 bg-white border border-slate-300 rounded-lg px-3 py-1 text-xs font-bold text-slate-800 outline-none focus:border-brand-primary"
+                        />
+                        {isEditingAddress && !isEditingVitals && (
+                          <button
+                            type="button"
+                            onClick={handleSaveAddressOnly}
+                            className="px-2.5 py-1 bg-emerald-600 text-white rounded-lg text-[11px] font-bold hover:bg-emerald-700"
+                          >
+                            Save
+                          </button>
+                        )}
+                      </div>
+                      <p className="hidden print:block text-xs font-extrabold text-slate-800 uppercase">
+                        {patientAddress.trim() || '________________'}
+                      </p>
+                    </>
+                  ) : (
+                    <p className="text-xs font-extrabold text-slate-800 uppercase">
+                      {patientAddress.trim() || '________________'}
+                    </p>
+                  )}
+                </div>
+                {!isEditingAddress && !isEditingVitals && (
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingAddress(true)}
+                    className="print:hidden px-2.5 py-1 text-[10px] font-bold text-brand-primary bg-brand-primary/5 hover:bg-brand-primary/10 border border-brand-primary/20 rounded-lg flex items-center gap-1 shrink-0"
+                  >
+                    <Edit2 size={11} />
+                    {patientAddress.trim() ? 'Edit Address' : 'Add Address'}
+                  </button>
                 )}
               </div>
             </div>
@@ -313,9 +387,9 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
 
             {/* Footer */}
             <div className="p-8 border-t-2 border-slate-900 flex justify-between items-end bg-slate-50/20">
-              <div className="space-y-1">
-                <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Please bring this prescription for follow-up visits</p>
-                <p className="text-[10px] font-black text-brand-primary uppercase tracking-wider">Validity: 15 Days from date of issue</p>
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Please bring this prescription for follow-up visits</p>
+                <p className="text-xs font-black text-brand-primary uppercase tracking-wider">Validity: 7 Days from date of issue</p>
               </div>
               <div className="text-center w-64 border-t-2 border-slate-900 pt-2">
                 <p className="text-xs font-black text-slate-800 mb-0.5 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
@@ -329,6 +403,11 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                 )}
                 <p className="text-[10px] font-medium text-slate-300 mt-1 uppercase tracking-widest">Digital Signature</p>
               </div>
+            </div>
+            <div className="px-8 py-3 border-t-2 border-slate-900 bg-slate-100/70 flex items-center justify-between">
+              <p className="text-xs font-black text-slate-800 uppercase tracking-wider">
+                Remarks: Not for Medico legal Purposes
+              </p>
             </div>
           </div>
         </div>

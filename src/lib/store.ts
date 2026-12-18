@@ -676,24 +676,114 @@ export const addPharmacyStock = (newItems: any[]) => {
       if (item.batch) stockItem.batch = item.batch;
       if (item.expiry) stockItem.expiry = item.expiry;
     } else {
-      const ratio = item.packingRatio || 10;
+      const unitStr = String(item.unit || '').trim();
+      const isStripLike = !unitStr || /strip|box|pack/i.test(unitStr);
+      const ratio = Number(item.packingRatio) || (isStripLike ? 10 : 1);
       inventory.push({
         name: item.name,
-        salt: 'Generic Compound',
+        salt: item.salt || 'Generic Compound',
         stock: Number(item.qty || 0) * ratio,
         batch: item.batch || 'NEW',
         expiry: item.expiry || '2026-12',
-        power: 'Standard',
+        power: item.power || 'Standard',
         price: Number(item.purRate || 100) * 1.25,
-        type: 'Tablet',
-        category: 'Tablet',
+        type: item.category || 'Tablet',
+        category: item.category || 'Tablet',
         packingRatio: ratio,
-        sellingUnit: 'Strip',
-        looseUnit: 'Tablet'
+        sellingUnit: item.sellingUnit || unitStr || 'Strip',
+        looseUnit: item.looseUnit || (isStripLike ? 'Tablet' : unitStr)
       });
     }
   });
   savePharmacyInventory(inventory);
+};
+
+// --- Pharmacy Vendors Store ---
+const DEFAULT_PHARMACY_VENDORS = [
+  { id: 'V-01', name: 'Universal Medico Labs', phone: '+91 98765 43210', gstin: '09AAACU1234F1Z5', address: 'Lucknow Road, Basti UP' },
+  { id: 'V-02', name: 'Global Eye Care Supplies', phone: '+91 98111 22334', gstin: '09AAACG5678H1Z2', address: 'Medical Market, Gorakhpur UP' }
+];
+
+export const getPharmacyVendors = () => {
+  try {
+    const saved = localStorage.getItem('pharmacy_vendors');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore invalid localStorage data
+  }
+  localStorage.setItem('pharmacy_vendors', JSON.stringify(DEFAULT_PHARMACY_VENDORS));
+  return DEFAULT_PHARMACY_VENDORS;
+};
+
+export const savePharmacyVendor = (vendor: { id?: string; name: string; phone?: string; gstin?: string; address?: string }) => {
+  const list = getPharmacyVendors();
+  const cleanName = vendor.name.trim();
+  if (!cleanName) return list;
+  const existingIdx = list.findIndex((v: any) => v.name.toLowerCase() === cleanName.toLowerCase());
+  const record = {
+    id: vendor.id || `V-${Date.now().toString().slice(-5)}`,
+    name: cleanName,
+    phone: (vendor.phone || '').trim(),
+    gstin: (vendor.gstin || '').trim().toUpperCase(),
+    address: (vendor.address || '').trim()
+  };
+  if (existingIdx >= 0) {
+    list[existingIdx] = { ...list[existingIdx], ...record };
+  } else {
+    list.unshift(record);
+  }
+  localStorage.setItem('pharmacy_vendors', JSON.stringify(list));
+  window.dispatchEvent(new Event('storage'));
+  return list;
+};
+
+// --- Pharmacy Medicine Units Store ---
+export const DEFAULT_MEDICINE_UNITS = [
+  'Strips',
+  'Strip',
+  'Tablet',
+  'Capsule',
+  'Bottle',
+  'Tube',
+  'Vial',
+  'Ampoule',
+  'Ml',
+  'Drops',
+  'Sachet',
+  'Box',
+  'Pack',
+  'Piece',
+  'Unit'
+];
+
+export const getMedicineUnits = (): string[] => {
+  try {
+    const saved = localStorage.getItem('pharmacy_medicine_units');
+    if (saved) {
+      const parsed = JSON.parse(saved);
+      if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+    }
+  } catch {
+    // ignore invalid localStorage data
+  }
+  localStorage.setItem('pharmacy_medicine_units', JSON.stringify(DEFAULT_MEDICINE_UNITS));
+  return DEFAULT_MEDICINE_UNITS;
+};
+
+export const saveMedicineUnit = (unitName: string): string[] => {
+  const clean = unitName.trim();
+  const units = getMedicineUnits();
+  if (!clean) return units;
+  if (!units.some(u => u.toLowerCase() === clean.toLowerCase())) {
+    const updated = [...units, clean];
+    localStorage.setItem('pharmacy_medicine_units', JSON.stringify(updated));
+    window.dispatchEvent(new Event('storage'));
+    return updated;
+  }
+  return units;
 };
 
 // --- Optical Glass Orders Store ---
