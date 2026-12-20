@@ -3,7 +3,8 @@ import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
 import { ManualBillingModal } from '../components/ManualBillingModal';
-import { getBills, getPharmacySales, getPatients, saveBill, getDoctors, getStaffUsers, getHospitalSettings, getBillingConfig, getAppointments, getIPDAdmissions } from '../lib/store';
+import { getBills, getPharmacySales, getPatients, saveBill, deleteBill, getDoctors, getStaffUsers, getHospitalSettings, getBillingConfig, getAppointments, getIPDAdmissions } from '../lib/store';
+import { Trash2 } from 'lucide-react';
 
 export default function Billing() {
   const navigate = useNavigate();
@@ -119,6 +120,19 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
   const [surgicalQty, setSurgicalQty] = useState(1);
   const [surgicalRate, setSurgicalRate] = useState(3500);
 
+  // Clinical Procedure / Service Charge Form State
+  const [customProcedureName, setCustomProcedureName] = useState('');
+  const [customProcedureQty, setCustomProcedureQty] = useState(1);
+  const [customProcedureRate, setCustomProcedureRate] = useState<string>('');
+  const [savedProcedures, setSavedProcedures] = useState<{ id: string; desc: string; rate: number }[]>(() => {
+    try {
+      const stored = localStorage.getItem('custom_clinical_procedures');
+      return stored ? JSON.parse(stored) : [];
+    } catch {
+      return [];
+    }
+  });
+
   useEffect(() => {
     const handleStorage = () => {
       setPatients(getPatients());
@@ -168,15 +182,32 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
     { id: 'PH3', batch: 'B-741', name: 'Prednisolone Eye Drops', qty: 1, rate: 150 },
   ];
 
-  const addItem = (desc: string, rate: number, qty: number = 1) => {
+  const allClinicalProcedures = [...HOSPITAL_SERVICES, ...savedProcedures];
+
+  const handleSaveCustomProcedure = () => {
+    const trimmed = customProcedureName.trim();
+    const numericRate = Number(customProcedureRate);
+    if (!trimmed || isNaN(numericRate) || numericRate < 0) return;
+    if (allClinicalProcedures.some(p => p.desc.toLowerCase() === trimmed.toLowerCase())) return;
+    const next = [...savedProcedures, { id: `CP-${Date.now()}`, desc: trimmed, rate: numericRate }];
+    setSavedProcedures(next);
+    try {
+      localStorage.setItem('custom_clinical_procedures', JSON.stringify(next));
+    } catch {
+      // ignore storage errors
+    }
+  };
+
+  const addItem = (desc: string, rate: number, qty: number = 1, category: string = 'Clinical Procedure / Service') => {
     const newItem = {
       id: Math.random().toString(36).substr(2, 9),
       desc,
-      qty,
-      rate,
-      amount: rate * qty,
+      category,
+      qty: Math.max(1, Number(qty) || 1),
+      rate: Math.max(0, Number(rate) || 0),
+      amount: (Math.max(0, Number(rate) || 0)) * (Math.max(1, Number(qty) || 1)),
     };
-    setItems([...items, newItem]);
+    setItems(prev => [...prev, newItem]);
   };
 
   const removeItem = (id: string) => {
@@ -290,7 +321,7 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                       onClick={() => {
                         const docToUse = selectedPatientRef.doctor || selectedDocName || doctorsList[0]?.name || 'Consulting Doctor';
                         const autoFee = resolveDocFee(docToUse, doctorsList);
-                        addItem(`Doctor Consultation Fee: ${docToUse}`, autoFee, 1);
+                        addItem(`Doctor Consultation Fee: ${docToUse}`, autoFee, 1, 'Doctor & Staff Fee');
                       }}
                       className="px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-bold hover:bg-indigo-700 transition-colors"
                     >
@@ -313,34 +344,119 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
 
         <div className="space-y-2">
            <div className="grid grid-cols-12 px-4 py-2 text-[10px] font-bold text-slate-400 uppercase tracking-widest">
-              <div className="col-span-1 border-r border-transparent"></div>
               <div className="col-span-5">Description</div>
               <div className="col-span-2 text-center">Qty</div>
               <div className="col-span-2 text-right">Rate</div>
               <div className="col-span-2 text-right">Amount</div>
+              <div className="col-span-1 text-center">Remove</div>
            </div>
            
-           <div className="space-y-1">
+           <div className="space-y-1.5">
               {items.map(item => (
-                <div key={item.id} className="grid grid-cols-12 px-4 py-3 bg-slate-50 rounded-xl items-center text-sm group">
-                   <div className="col-span-1">
-                     <button onClick={() => removeItem(item.id)} className="p-1 text-slate-300 hover:text-red-500 opacity-0 group-hover:opacity-100 transition-all">
-                       <ICONS.Plus size={14} className="rotate-45" />
-                     </button>
+                <div key={item.id} className="grid grid-cols-12 px-4 py-3 bg-slate-50 rounded-xl items-center text-sm border border-slate-100">
+                   <div className="col-span-5 pr-2">
+                     <div className="font-bold text-slate-700 leading-snug">{item.desc}</div>
+                     {item.category && (
+                       <span className="text-[10px] font-semibold text-slate-400 uppercase tracking-wider">{item.category}</span>
+                     )}
                    </div>
-                   <div className="col-span-5 font-bold text-slate-700">{item.desc}</div>
                    <div className="col-span-2 text-center text-slate-500 font-mono">{item.qty}</div>
                    <div className="col-span-2 text-right text-slate-500 font-mono">₹{item.rate.toFixed(2)}</div>
                    <div className="col-span-2 text-right font-black text-slate-800">₹{item.amount.toFixed(2)}</div>
+                   <div className="col-span-1 flex justify-center">
+                     <button
+                       type="button"
+                       onClick={() => removeItem(item.id)}
+                       title="Remove item from bill"
+                       aria-label={`Remove ${item.desc}`}
+                       className="p-1.5 bg-red-50 text-red-500 border border-red-200 rounded-lg hover:bg-red-500 hover:text-white transition-all"
+                     >
+                       <Trash2 size={14} />
+                     </button>
+                   </div>
                 </div>
               ))}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-6">
+              {items.length === 0 && (
+                <div className="px-4 py-8 bg-slate-50/60 border border-dashed border-slate-200 rounded-2xl text-center text-xs text-slate-400 italic">
+                  No bill items added yet. Use the quick clinical procedure form below or select a service category.
+                </div>
+              )}
+
+              {/* Quick Add Clinical Procedure / Service Charge */}
+              <div className="mt-4 p-4 bg-brand-primary/5 border border-brand-primary/20 rounded-2xl">
+                <div className="flex items-center justify-between mb-2.5">
+                  <span className="text-[10px] font-black text-brand-primary uppercase tracking-widest">
+                    Quick Add Clinical Procedure / Service Charge
+                  </span>
+                  {customProcedureName.trim() && Number(customProcedureRate) >= 0 && customProcedureRate !== '' && (
+                    <button
+                      type="button"
+                      onClick={handleSaveCustomProcedure}
+                      className="text-[10px] font-bold text-slate-500 hover:text-brand-primary underline"
+                    >
+                      Save to presets
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-12 gap-2 items-end">
+                  <div className="col-span-12 sm:col-span-6">
+                    <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Procedure / Service Name</label>
+                    <input
+                      type="text"
+                      value={customProcedureName}
+                      onChange={(e) => setCustomProcedureName(e.target.value)}
+                      placeholder="e.g. Syringing, Epilation, Dressing, Foreign Body Removal..."
+                      className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                  <div className="col-span-4 sm:col-span-2">
+                    <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Qty</label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={customProcedureQty}
+                      onChange={(e) => setCustomProcedureQty(Math.max(1, Number(e.target.value) || 1))}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-center font-mono outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                  <div className="col-span-5 sm:col-span-2">
+                    <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Amount (₹)</label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={customProcedureRate}
+                      onChange={(e) => setCustomProcedureRate(e.target.value)}
+                      placeholder="0"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-right font-mono outline-none focus:border-brand-primary"
+                    />
+                  </div>
+                  <div className="col-span-3 sm:col-span-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const name = customProcedureName.trim();
+                        const rate = Number(customProcedureRate);
+                        if (!name || customProcedureRate === '' || isNaN(rate) || rate < 0) return;
+                        addItem(name, rate, customProcedureQty, 'Clinical Procedure / Service');
+                        setCustomProcedureName('');
+                        setCustomProcedureQty(1);
+                        setCustomProcedureRate('');
+                      }}
+                      className="w-full py-2 bg-brand-primary text-white rounded-xl text-xs font-bold hover:bg-brand-secondary transition-all shadow-sm"
+                    >
+                      + Add
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
                 <button 
                   onClick={() => { setActiveServiceTab('hospital'); setShowServiceModal(true); }}
                   className="p-3 bg-slate-50 border-2 border-dashed border-slate-200 rounded-2xl text-[11px] font-bold text-slate-600 hover:border-brand-primary hover:text-brand-primary hover:bg-brand-primary/5 transition-all flex flex-col items-center justify-center gap-1.5"
                 >
                    <ICONS.Plus size={16} className="text-brand-primary" />
-                   <span>+ Hospital Service</span>
+                   <span>+ Clinical Procedure / Service</span>
                 </button>
                 <button 
                   onClick={() => {
@@ -479,14 +595,33 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                 paymentMode
               };
 
-              // Save to persistent central bills registry
+              const mappedCartItems = items.map(it => ({
+                name: it.desc,
+                category: it.category || 'Clinical Procedure / Service',
+                qty: it.qty,
+                rate: it.rate,
+                total: it.amount,
+              }));
+
+              // Save to persistent central bills registry with full amount bifurcation
               saveBill({
                 id: invoiceId,
                 patient: pName,
+                phone: selectedPatientRef?.mobile || 'N/A',
+                doctor: selectedPatientRef?.doctor || selectedDocName || '',
                 type: billType === 'IPD Patient' ? 'IPD' : 'OPD',
+                description: `${billType === 'IPD Patient' ? 'IPD' : 'OPD'} Bill (${items.length} item${items.length === 1 ? '' : 's'})`,
                 date: new Date().toLocaleDateString('en-IN'),
+                time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
                 items: items.length,
+                cartItems: mappedCartItems,
+                subtotal,
+                discount: discountAmount,
+                refund: refundValue,
+                rounding,
                 amount: total,
+                paidAmount: total,
+                dueAmount: 0,
                 status: 'Completed',
                 payment: paymentMode
               });
@@ -569,7 +704,10 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                     {generatedInvoice.items.map((it: any, idx: number) => (
                       <tr key={it.id || idx} className="py-2.5">
                         <td className="py-2.5 font-bold text-slate-400">{idx + 1}</td>
-                        <td className="py-2.5 font-bold text-slate-800">{it.desc}</td>
+                        <td className="py-2.5">
+                          <div className="font-bold text-slate-800">{it.desc}</div>
+                          {it.category && <div className="text-[10px] text-slate-400 font-medium">{it.category}</div>}
+                        </td>
                         <td className="py-2.5 text-center font-mono">{it.qty}</td>
                         <td className="py-2.5 text-right font-mono">₹{Number(it.rate).toLocaleString()}</td>
                         <td className="py-2.5 text-right font-mono font-bold text-slate-900">₹{Number(it.amount).toLocaleString()}</td>
@@ -594,6 +732,12 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                     <div className="flex justify-between text-sky-600 font-medium">
                       <span>Advance / Adjustment:</span>
                       <span className="font-mono font-bold">- ₹{generatedInvoice.refundValue.toLocaleString()}</span>
+                    </div>
+                  )}
+                  {Math.abs(generatedInvoice.rounding) > 0.001 && (
+                    <div className="flex justify-between text-slate-400 font-medium">
+                      <span>Rounding:</span>
+                      <span className="font-mono">{(generatedInvoice.rounding >= 0 ? '+' : '') + generatedInvoice.rounding.toFixed(2)}</span>
                     </div>
                   )}
                   <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
@@ -699,22 +843,108 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
               </div>
 
               <div className="p-6 max-h-[500px] overflow-y-auto">
-                {/* TAB 1: HOSPITAL SERVICES */}
+                {/* TAB 1: CLINICAL PROCEDURES & HOSPITAL SERVICES */}
                 {activeServiceTab === 'hospital' && (
-                  <div className="space-y-2">
-                    <p className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Select Clinical Procedure / Service</p>
-                    {HOSPITAL_SERVICES.map(service => (
-                      <button 
-                        key={service.id}
-                        onClick={() => { addItem(service.desc, service.rate); setShowServiceModal(false); }}
-                        className="w-full text-left p-4 rounded-2xl border border-slate-100 hover:border-brand-primary hover:bg-brand-primary/5 transition-all group"
-                      >
-                        <div className="flex justify-between items-center">
-                          <span className="text-sm font-bold text-slate-700 group-hover:text-brand-primary">{service.desc}</span>
-                          <span className="text-sm font-black text-slate-800 font-mono">₹{service.rate.toLocaleString()}</span>
+                  <div className="space-y-4">
+                    <div>
+                      <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-2">
+                        Quick Presets (Click to fill or edit amount)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        {allClinicalProcedures.map(service => (
+                          <button
+                            key={service.id}
+                            type="button"
+                            onClick={() => {
+                              setCustomProcedureName(service.desc);
+                              setCustomProcedureRate(String(service.rate));
+                              setCustomProcedureQty(1);
+                            }}
+                            className={`text-left px-3.5 py-2.5 rounded-xl border transition-all flex justify-between items-center gap-2 ${
+                              customProcedureName === service.desc
+                                ? 'border-brand-primary bg-brand-primary/5 text-brand-primary'
+                                : 'border-slate-100 hover:border-brand-primary/60 hover:bg-slate-50 text-slate-700'
+                            }`}
+                          >
+                            <span className="text-xs font-bold truncate">{service.desc}</span>
+                            <span className="text-xs font-black font-mono shrink-0">₹{service.rate.toLocaleString()}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="pt-3 border-t border-slate-100 space-y-3">
+                      <p className="text-[10px] font-bold text-brand-primary uppercase tracking-widest">
+                        Clinical Procedure / Service Charge Details
+                      </p>
+                      <div>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                          Procedure / Service Name
+                        </label>
+                        <input
+                          type="text"
+                          value={customProcedureName}
+                          onChange={(e) => setCustomProcedureName(e.target.value)}
+                          placeholder="e.g. Syringing, Epilation, Dressing, OCT Scan..."
+                          className="w-full bg-slate-50 rounded-xl p-3 text-xs font-bold border border-slate-200 outline-none focus:border-brand-primary"
+                        />
+                      </div>
+                      <div className="grid grid-cols-3 gap-3">
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Qty</label>
+                          <input
+                            type="number"
+                            min={1}
+                            value={customProcedureQty}
+                            onChange={(e) => setCustomProcedureQty(Math.max(1, Number(e.target.value) || 1))}
+                            className="w-full bg-slate-50 rounded-xl p-3 text-sm font-bold border border-slate-200 text-center font-mono outline-none"
+                          />
                         </div>
-                      </button>
-                    ))}
+                        <div>
+                          <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Amount / Rate (₹)</label>
+                          <input
+                            type="number"
+                            min={0}
+                            value={customProcedureRate}
+                            onChange={(e) => setCustomProcedureRate(e.target.value)}
+                            placeholder="0"
+                            className="w-full bg-slate-50 rounded-xl p-3 text-sm font-bold border border-slate-200 text-right font-mono outline-none"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[10px] font-bold text-brand-primary uppercase tracking-widest mb-1.5">Total (₹)</label>
+                          <div className="w-full bg-brand-primary/5 rounded-xl p-3 text-sm font-black text-brand-primary text-right font-mono border border-brand-primary/20">
+                            ₹{((Number(customProcedureRate) || 0) * customProcedureQty).toLocaleString()}
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex gap-2">
+                        <button
+                          type="button"
+                          onClick={handleSaveCustomProcedure}
+                          disabled={!customProcedureName.trim() || customProcedureRate === ''}
+                          className="px-4 py-3.5 border border-slate-200 text-slate-600 font-bold rounded-xl text-xs hover:bg-slate-50 disabled:opacity-40 transition-all"
+                        >
+                          Save Preset
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const name = customProcedureName.trim();
+                            const rate = Number(customProcedureRate);
+                            if (!name || customProcedureRate === '' || isNaN(rate) || rate < 0) return;
+                            addItem(name, rate, customProcedureQty, 'Clinical Procedure / Service');
+                            setCustomProcedureName('');
+                            setCustomProcedureQty(1);
+                            setCustomProcedureRate('');
+                            setShowServiceModal(false);
+                          }}
+                          className="flex-1 py-3.5 bg-brand-primary text-white font-bold rounded-xl text-xs shadow-lg shadow-brand-primary/20 hover:bg-brand-secondary transition-all"
+                        >
+                          + Add Clinical Procedure / Service (₹{((Number(customProcedureRate) || 0) * customProcedureQty).toLocaleString()})
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 )}
 
@@ -814,7 +1044,7 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                       onClick={() => {
                         const providerName = selectedDocName === 'Other / Visiting Doctor' ? (customDocName || 'Visiting Doctor') : selectedDocName;
                         const desc = `Doctor Fee: ${providerName} (${docRole}) - ${procedureScope} [${billingBasis}]`;
-                        addItem(desc, docFeeRate, 1);
+                        addItem(desc, docFeeRate, 1, 'Doctor & Staff Fee');
                         setShowServiceModal(false);
                       }}
                       className="w-full py-3.5 bg-indigo-600 text-white font-bold rounded-xl text-xs shadow-lg shadow-indigo-600/20 hover:bg-indigo-700 transition-all mt-2"
@@ -888,7 +1118,7 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                       onClick={() => {
                         if (!surgicalItemName) return;
                         const desc = `Surgical Material: ${surgicalItemName} (Qty: ${surgicalQty} @ ₹${surgicalRate}/ea)`;
-                        addItem(desc, surgicalRate, surgicalQty);
+                        addItem(desc, surgicalRate, surgicalQty, 'Surgical Material');
                         setShowServiceModal(false);
                       }}
                       className="w-full py-3.5 bg-amber-600 text-white font-bold rounded-xl text-xs shadow-lg shadow-amber-600/20 hover:bg-amber-700 transition-all mt-2"
@@ -924,7 +1154,7 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                 {PENDING_PHARMACY.map(item => (
                   <button 
                     key={item.id}
-                    onClick={() => { addItem(item.name, item.rate, item.qty); setShowPharmacyModal(false); }}
+                    onClick={() => { addItem(item.name, item.rate, item.qty, 'Pharmacy'); setShowPharmacyModal(false); }}
                     className="w-full text-left p-4 rounded-2xl border border-slate-100 hover:border-brand-primary hover:bg-brand-primary/5 transition-all"
                   >
                     <div className="flex justify-between items-start">
@@ -985,6 +1215,10 @@ function buildAllPaymentRecords() {
       phone: b.phone || '',
       description: b.description || `${b.type || 'OPD'} Bill`,
       cartItems: b.cartItems,
+      subtotal: b.subtotal,
+      discount: b.discount,
+      refund: b.refund,
+      rounding: b.rounding,
       source: 'bill',
       raw: b,
     });
@@ -1492,6 +1726,8 @@ function getConsolidatedSales() {
       payment: s.payment || s.paymentMode || 'Cash',
       amount: Number(s.total ?? s.totalAmount ?? 0),
       cartItems: s.cartItems,
+      subtotal: s.subtotal,
+      discount: s.discount,
       status: s.status || 'Completed',
     }));
   return [...bills, ...mappedPharm];
@@ -1697,22 +1933,75 @@ function SalesRegister() {
                   </div>
                 </div>
 
-                {selectedSaleForPrint.cartItems && selectedSaleForPrint.cartItems.length > 0 && (
-                  <div className="mb-4 text-xs border-t border-slate-200 pt-3">
-                    <p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Items</p>
-                    <div className="space-y-1">
-                      {selectedSaleForPrint.cartItems.map((it: any, idx: number) => (
-                        <div key={idx} className="flex justify-between">
-                          <span className="text-slate-700 font-medium">{it.name} x {it.billedQty ?? it.qty}</span>
-                          <span className="font-mono font-bold">₹{Number(it.total ?? it.price ?? 0).toFixed(2)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* Amount Bifurcation Table */}
+                <div className="mb-4 text-xs border-t border-slate-200 pt-3">
+                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Fee / Amount Bifurcation</p>
+                  <table className="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
+                    <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] font-black">
+                      <tr>
+                        <th className="px-2 py-1.5 text-left w-7">#</th>
+                        <th className="px-2 py-1.5 text-left">Particulars / Fee Head</th>
+                        <th className="px-2 py-1.5 text-center w-12">Qty</th>
+                        <th className="px-2 py-1.5 text-right w-20">Rate (₹)</th>
+                        <th className="px-2 py-1.5 text-right w-24">Amount (₹)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {(selectedSaleForPrint.cartItems && selectedSaleForPrint.cartItems.length > 0
+                        ? selectedSaleForPrint.cartItems
+                        : [{
+                            name: selectedSaleForPrint.description || `${selectedSaleForPrint.type || 'OPD'} Charges / Fee`,
+                            qty: 1,
+                            rate: Number(selectedSaleForPrint.amount || 0),
+                            total: Number(selectedSaleForPrint.amount || 0),
+                          }]
+                      ).map((it: any, idx: number) => {
+                        const qty = Number(it.billedQty ?? it.qty ?? 1);
+                        const totalVal = Number(it.total ?? it.amount ?? (Number(it.rate ?? it.price ?? 0) * qty));
+                        const rateVal = Number(it.rate ?? it.price ?? (qty > 0 ? totalVal / qty : totalVal));
+                        return (
+                          <tr key={idx}>
+                            <td className="px-2 py-1.5 text-slate-400 font-bold">{idx + 1}</td>
+                            <td className="px-2 py-1.5 text-slate-800 font-semibold">
+                              {it.name || it.desc || 'Charge'}
+                              {it.category && <span className="block text-[9px] text-slate-400 font-normal">{it.category}</span>}
+                            </td>
+                            <td className="px-2 py-1.5 text-center font-mono">{qty}</td>
+                            <td className="px-2 py-1.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
+                            <td className="px-2 py-1.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
 
-                <div className="border-t-2 border-slate-800 pt-3 mb-6">
-                  <div className="flex justify-between items-center text-base font-black">
+                <div className="border-t-2 border-slate-800 pt-3 mb-6 space-y-1 text-xs">
+                  {Number(selectedSaleForPrint.discount || 0) > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal:</span>
+                      <span className="font-mono font-bold">₹{Number(selectedSaleForPrint.subtotal ?? (Number(selectedSaleForPrint.amount || 0) + Number(selectedSaleForPrint.discount || 0))).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {Number(selectedSaleForPrint.discount || 0) > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Discount (-):</span>
+                      <span className="font-mono font-bold">-₹{Number(selectedSaleForPrint.discount).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {Number(selectedSaleForPrint.refund || 0) > 0 && (
+                    <div className="flex justify-between text-sky-700">
+                      <span>Advance / Refund (-):</span>
+                      <span className="font-mono font-bold">-₹{Number(selectedSaleForPrint.refund).toFixed(2)}</span>
+                    </div>
+                  )}
+                  {Math.abs(Number(selectedSaleForPrint.rounding || 0)) > 0.001 && (
+                    <div className="flex justify-between text-slate-500">
+                      <span>Rounding:</span>
+                      <span className="font-mono">{(Number(selectedSaleForPrint.rounding) >= 0 ? '+' : '') + Number(selectedSaleForPrint.rounding).toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center text-base font-black pt-1">
                     <span>Total Amount Paid:</span>
                     <span className="font-mono text-slate-900">₹{Number(selectedSaleForPrint.amount || 0).toLocaleString()}.00</span>
                   </div>
@@ -1816,25 +2105,98 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
             </div>
           </div>
 
-          {receipt.cartItems && receipt.cartItems.length > 0 && (
-            <div className="mb-4 text-xs border-t border-slate-200 pt-3">
-              <p className="text-[10px] font-bold uppercase text-slate-400 mb-2">Line Items</p>
-              <div className="space-y-1">
-                {receipt.cartItems.map((it: any, idx: number) => (
-                  <div key={idx} className="flex justify-between">
-                    <span className="text-slate-700 font-medium">{it.name} x {it.billedQty ?? it.qty}</span>
-                    <span className="font-mono font-bold">₹{Number(it.total ?? it.price ?? 0).toFixed(2)}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+          {/* Amount Bifurcation Table */}
+          <div className="mb-4 text-xs border-t border-slate-200 pt-3">
+            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Fee Receipt Amount Bifurcation</p>
+            <table className="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
+              <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] font-black">
+                <tr>
+                  <th className="px-2 py-1.5 text-left w-7">#</th>
+                  <th className="px-2 py-1.5 text-left">Particulars / Fee Head</th>
+                  <th className="px-2 py-1.5 text-center w-12">Qty</th>
+                  <th className="px-2 py-1.5 text-right w-20">Rate (₹)</th>
+                  <th className="px-2 py-1.5 text-right w-24">Amount (₹)</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {(receipt.cartItems && receipt.cartItems.length > 0
+                  ? receipt.cartItems
+                  : [{
+                      name: receipt.description || `${receipt.type || 'OPD'} Consultation Fee`,
+                      category: receipt.type || 'OPD',
+                      qty: 1,
+                      rate: Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0),
+                      total: Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0),
+                    }]
+                ).map((it: any, idx: number) => {
+                  const qty = Number(it.billedQty ?? it.qty ?? 1);
+                  const totalVal = Number(it.total ?? it.amount ?? (Number(it.rate ?? it.price ?? 0) * qty));
+                  const rateVal = Number(it.rate ?? it.price ?? (qty > 0 ? totalVal / qty : totalVal));
+                  return (
+                    <tr key={idx}>
+                      <td className="px-2 py-1.5 text-slate-400 font-bold">{idx + 1}</td>
+                      <td className="px-2 py-1.5 text-slate-800 font-semibold">
+                        {it.name || it.desc || 'Fee Head'}
+                        {it.category && <span className="block text-[9px] text-slate-400 font-normal">{it.category}</span>}
+                      </td>
+                      <td className="px-2 py-1.5 text-center font-mono">{qty}</td>
+                      <td className="px-2 py-1.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
+                      <td className="px-2 py-1.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="border-t-2 border-slate-800 pt-3 mb-6">
-            <div className="flex justify-between items-center text-base font-black">
-              <span>Fee Received:</span>
-              <span className="font-mono text-slate-900">₹{Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0).toLocaleString()}.00</span>
-            </div>
+          <div className="border-t-2 border-slate-800 pt-3 mb-6 space-y-1 text-xs">
+            {(() => {
+              const totalAmt = Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0);
+              const disc = Number(receipt.discount || 0);
+              const refAmt = Number(receipt.refund || 0);
+              const roundAmt = Number(receipt.rounding || 0);
+              const subAmt = Number(receipt.subtotal ?? (totalAmt + disc + refAmt - roundAmt));
+              const paidAmt = Number(receipt.paidAmount ?? totalAmt);
+              const dueAmt = Math.max(0, Number(receipt.dueAmount ?? (totalAmt - paidAmt)));
+              return (
+                <>
+                  {(disc > 0 || refAmt > 0 || Math.abs(roundAmt) > 0.001) && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Subtotal:</span>
+                      <span className="font-mono font-bold">₹{subAmt.toFixed(2)}</span>
+                    </div>
+                  )}
+                  {disc > 0 && (
+                    <div className="flex justify-between text-emerald-700">
+                      <span>Discount Concession (-):</span>
+                      <span className="font-mono font-bold">-₹{disc.toFixed(2)}</span>
+                    </div>
+                  )}
+                  {refAmt > 0 && (
+                    <div className="flex justify-between text-sky-700">
+                      <span>Advance / Refund (-):</span>
+                      <span className="font-mono font-bold">-₹{refAmt.toFixed(2)}</span>
+                    </div>
+                  )}
+                  {Math.abs(roundAmt) > 0.001 && (
+                    <div className="flex justify-between text-slate-500">
+                      <span>Rounding:</span>
+                      <span className="font-mono">{(roundAmt >= 0 ? '+' : '') + roundAmt.toFixed(2)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between items-center text-base font-black pt-1">
+                    <span>Fee Received:</span>
+                    <span className="font-mono text-slate-900">₹{totalAmt.toLocaleString()}.00</span>
+                  </div>
+                  {dueAmt > 0 && (
+                    <div className="flex justify-between text-[11px] font-bold text-rose-600 pt-1 border-t border-dashed border-slate-200">
+                      <span>Paid: ₹{paidAmt.toLocaleString()}.00</span>
+                      <span>Balance Due: ₹{dueAmt.toLocaleString()}.00</span>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
           </div>
 
           <div className="pt-6 flex justify-between items-end text-[10px] text-slate-500">
@@ -1880,22 +2242,57 @@ function FeeReceiptView() {
     return Number(getBillingConfig().standardAppointmentFee || 500);
   };
 
-  const [doctorsList, setDoctorsList] = useState<any[]>(() => getDoctors());
+  const initialDocList = getDoctors();
+  const initialFirstDoc = initialDocList[0]?.name || '';
+  const initialMatchedDoc = initialDocList.find((d: any) => d.name === initialFirstDoc);
+  const initialDocFee = initialMatchedDoc && initialMatchedDoc.fee !== undefined
+    ? Number(initialMatchedDoc.fee)
+    : Number(getBillingConfig().standardAppointmentFee || 500);
+
+  const [doctorsList, setDoctorsList] = useState<any[]>(initialDocList);
   const [patients, setPatients] = useState<any[]>(() => getPatients());
   const [bills, setBills] = useState<any[]>(() => getBills());
   const [patientSearch, setPatientSearch] = useState('');
   const [selectedPatient, setSelectedPatient] = useState<any | null>(null);
-  const [doctor, setDoctor] = useState(() => getDoctors()[0]?.name || '');
-  const [feeAmount, setFeeAmount] = useState(() => {
-    const initialDocs = getDoctors();
-    const first = initialDocs[0]?.name || '';
-    const matched = initialDocs.find((d: any) => d.name === first);
-    return matched && matched.fee !== undefined ? Number(matched.fee) : Number(getBillingConfig().standardAppointmentFee || 500);
-  });
-  const [particulars, setParticulars] = useState('OPD Consultation Fee');
+  const [doctor, setDoctor] = useState(initialFirstDoc);
+  const [feeItems, setFeeItems] = useState<{ id: string; category: string; name: string; qty: number; rate: number }[]>([
+    {
+      id: 'consult-fee',
+      category: 'Consultation Fee',
+      name: initialFirstDoc ? `OPD Consultation Fee - ${initialFirstDoc}` : 'OPD Consultation Fee',
+      qty: 1,
+      rate: initialDocFee,
+    },
+  ]);
+  const [newHeadCategory, setNewHeadCategory] = useState('Clinical Procedure / Service Charge');
+  const [newHeadName, setNewHeadName] = useState('');
+  const [newHeadQty, setNewHeadQty] = useState(1);
+  const [newHeadRate, setNewHeadRate] = useState<string>('');
+  const [discountAmt, setDiscountAmt] = useState(0);
   const [paymentMode, setPaymentMode] = useState('Cash');
   const [activeReceipt, setActiveReceipt] = useState<any | null>(null);
   const [historySearch, setHistorySearch] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const syncConsultFeeForDoctor = (nextDoc: string, docsList: any[]) => {
+    const autoFee = resolveDocFee(nextDoc, docsList);
+    setFeeItems(prev => {
+      const idx = prev.findIndex(it => it.id === 'consult-fee');
+      const consultRow = {
+        id: 'consult-fee',
+        category: 'Consultation Fee',
+        name: nextDoc ? `OPD Consultation Fee - ${nextDoc}` : 'OPD Consultation Fee',
+        qty: 1,
+        rate: autoFee,
+      };
+      if (idx >= 0) {
+        const copy = [...prev];
+        copy[idx] = consultRow;
+        return copy;
+      }
+      return prev;
+    });
+  };
 
   useEffect(() => {
     const handleStorage = () => {
@@ -1904,12 +2301,47 @@ function FeeReceiptView() {
       setPatients(getPatients());
       setBills(getBills());
       if (doctor) {
-        setFeeAmount(resolveDocFee(doctor, latestDocs));
+        syncConsultFeeForDoctor(doctor, latestDocs);
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
   }, [doctor]);
+
+  const feeSubtotal = feeItems.reduce((sum, it) => sum + (Number(it.qty) || 1) * (Number(it.rate) || 0), 0);
+  const feeTotal = Math.max(0, feeSubtotal - (Number(discountAmt) || 0));
+
+  const handleAddFeeHead = () => {
+    const rate = Number(newHeadRate);
+    if (newHeadRate === '' || isNaN(rate) || rate < 0) return;
+    const label = newHeadName.trim() || newHeadCategory;
+    setFeeItems(prev => [
+      ...prev,
+      {
+        id: `FH-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        category: newHeadCategory,
+        name: label,
+        qty: Math.max(1, Number(newHeadQty) || 1),
+        rate,
+      },
+    ]);
+    setNewHeadName('');
+    setNewHeadQty(1);
+    setNewHeadRate('');
+  };
+
+  const handleUpdateFeeItem = (id: string, field: 'name' | 'qty' | 'rate', value: string | number) => {
+    setFeeItems(prev => prev.map(it => {
+      if (it.id !== id) return it;
+      if (field === 'qty') return { ...it, qty: Math.max(1, Number(value) || 1) };
+      if (field === 'rate') return { ...it, rate: Math.max(0, Number(value) || 0) };
+      return { ...it, name: String(value) };
+    }));
+  };
+
+  const handleRemoveFeeItem = (id: string) => {
+    setFeeItems(prev => prev.filter(it => it.id !== id));
+  };
 
   const handleGenerateReceipt = (e: FormEvent) => {
     e.preventDefault();
@@ -1918,19 +2350,36 @@ function FeeReceiptView() {
       alert('Please select a registered patient or enter a patient name.');
       return;
     }
+    if (feeItems.length === 0) {
+      alert('Please add at least one fee head or clinical procedure charge before generating the receipt.');
+      return;
+    }
 
     const receiptId = `FR-${Date.now().toString().slice(-5)}`;
+    const mappedCartItems = feeItems.map(it => ({
+      name: it.name,
+      category: it.category,
+      qty: it.qty,
+      rate: it.rate,
+      total: it.qty * it.rate,
+    }));
     const newReceipt = {
       id: receiptId,
       patient: pName,
       phone: selectedPatient?.mobile || 'N/A',
       doctor,
       type: 'OPD',
-      description: particulars || 'OPD Consultation Fee',
+      description: feeItems.length === 1 ? feeItems[0].name : `${feeItems[0].category} + ${feeItems.length - 1} more head(s)`,
       date: new Date().toLocaleDateString('en-IN'),
-      items: 1,
-      amount: Number(feeAmount) || 0,
-      paidAmount: Number(feeAmount) || 0,
+      time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
+      items: feeItems.length,
+      cartItems: mappedCartItems,
+      subtotal: feeSubtotal,
+      discount: Number(discountAmt) || 0,
+      refund: 0,
+      rounding: 0,
+      amount: feeTotal,
+      paidAmount: feeTotal,
       dueAmount: 0,
       status: 'Completed',
       payment: paymentMode,
@@ -1939,6 +2388,12 @@ function FeeReceiptView() {
     saveBill(newReceipt);
     setBills(getBills());
     setActiveReceipt(newReceipt);
+  };
+
+  const handleDeleteSavedBill = async (id: string) => {
+    await deleteBill(id);
+    setBills(getBills());
+    setConfirmDeleteId(null);
   };
 
   const filteredBills = bills.filter((b: any) =>
@@ -1952,114 +2407,248 @@ function FeeReceiptView() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
         <div>
           <h3 className="font-bold text-slate-800 font-display text-lg">OPD / Doctor Fee Receipt Counter</h3>
-          <p className="text-xs text-slate-500">Doctor consultation fees are automatically fetched from Doctor Master and receipts remain accessible anytime</p>
+          <p className="text-xs text-slate-500">Itemize consultation fee, clinical procedure service charges, and other fee heads with full receipt bifurcation</p>
         </div>
       </div>
 
-      <form onSubmit={handleGenerateReceipt} className="grid grid-cols-1 lg:grid-cols-12 gap-6 bg-slate-50/70 p-6 rounded-2xl border border-slate-200/80">
-        <div className="lg:col-span-4 relative">
-          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Patient Name / Search *</label>
-          <input
-            value={patientSearch}
-            onChange={(e) => {
-              setPatientSearch(e.target.value);
-              if (selectedPatient) setSelectedPatient(null);
-            }}
-            className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
-            placeholder="Search or enter patient name..."
-          />
-          {patientSearch && !selectedPatient && (
-            <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5">
-              {patients
-                .filter((p: any) =>
-                  (p.name || '').toLowerCase().includes(patientSearch.toLowerCase()) ||
-                  (p.mobile && p.mobile.includes(patientSearch)) ||
-                  p.id.toString().includes(patientSearch)
-                )
-                .map((p: any) => (
-                  <button
-                    type="button"
-                    key={p.id}
-                    onClick={() => {
-                      setSelectedPatient(p);
-                      setPatientSearch(p.name);
-                      if (p.doctor) {
-                        setDoctor(p.doctor);
-                        setFeeAmount(resolveDocFee(p.doctor, doctorsList));
-                      }
-                    }}
-                    className="w-full text-left p-2 rounded-lg text-xs hover:bg-brand-primary/10 hover:text-brand-primary transition-colors"
-                  >
-                    <div className="font-bold text-slate-800">{p.name}</div>
-                    <div className="text-[10px] text-slate-400 font-mono">#PAT-00{p.id} {p.mobile ? `• ${p.mobile}` : ''} {p.doctor ? `• ${p.doctor}` : ''}</div>
-                  </button>
-                ))}
-            </div>
-          )}
-        </div>
-
-        <div className="lg:col-span-3">
-          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Consulting Doctor</label>
-          <select
-            value={doctor}
-            onChange={(e) => {
-              const nextDoc = e.target.value;
-              setDoctor(nextDoc);
-              setFeeAmount(resolveDocFee(nextDoc, doctorsList));
-            }}
-            className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
-          >
-            {doctorsList.map((d: any) => (
-              <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
-            ))}
-            {doctor && !doctorsList.some((d: any) => d.name === doctor) && (
-              <option value={doctor}>{doctor}</option>
+      <form onSubmit={handleGenerateReceipt} className="space-y-6 bg-slate-50/70 p-6 rounded-2xl border border-slate-200/80">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-5 relative">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Patient Name / Search *</label>
+            <input
+              value={patientSearch}
+              onChange={(e) => {
+                setPatientSearch(e.target.value);
+                if (selectedPatient) setSelectedPatient(null);
+              }}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
+              placeholder="Search or enter patient name..."
+            />
+            {patientSearch && !selectedPatient && (
+              <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 p-1.5">
+                {patients
+                  .filter((p: any) =>
+                    (p.name || '').toLowerCase().includes(patientSearch.toLowerCase()) ||
+                    (p.mobile && p.mobile.includes(patientSearch)) ||
+                    p.id.toString().includes(patientSearch)
+                  )
+                  .map((p: any) => (
+                    <button
+                      type="button"
+                      key={p.id}
+                      onClick={() => {
+                        setSelectedPatient(p);
+                        setPatientSearch(p.name);
+                        if (p.doctor) {
+                          setDoctor(p.doctor);
+                          syncConsultFeeForDoctor(p.doctor, doctorsList);
+                        }
+                      }}
+                      className="w-full text-left p-2 rounded-lg text-xs hover:bg-brand-primary/10 hover:text-brand-primary transition-colors"
+                    >
+                      <div className="font-bold text-slate-800">{p.name}</div>
+                      <div className="text-[10px] text-slate-400 font-mono">#PAT-00{p.id} {p.mobile ? `• ${p.mobile}` : ''} {p.doctor ? `• ${p.doctor}` : ''}</div>
+                    </button>
+                  ))}
+              </div>
             )}
-          </select>
-        </div>
-
-        <div className="lg:col-span-2">
-          <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider">Doctor Fee (₹)</label>
-            <span className="text-[9px] font-bold text-emerald-700">Auto</span>
           </div>
-          <input
-            type="number"
-            min="0"
-            value={feeAmount}
-            onChange={(e) => setFeeAmount(Number(e.target.value))}
-            className="w-full bg-white rounded-xl p-3 text-sm font-black border border-slate-200 outline-none focus:border-emerald-500 font-mono"
-          />
+
+          <div className="lg:col-span-4">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Consulting Doctor</label>
+            <select
+              value={doctor}
+              onChange={(e) => {
+                const nextDoc = e.target.value;
+                setDoctor(nextDoc);
+                syncConsultFeeForDoctor(nextDoc, doctorsList);
+              }}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
+            >
+              {doctorsList.map((d: any) => (
+                <option key={d.id} value={d.name}>{d.name} ({d.spec}) — ₹{d.fee ?? 500}</option>
+              ))}
+              {doctor && !doctorsList.some((d: any) => d.name === doctor) && (
+                <option value={doctor}>{doctor}</option>
+              )}
+            </select>
+          </div>
+
+          <div className="lg:col-span-3">
+            <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Mode</label>
+            <select
+              value={paymentMode}
+              onChange={(e) => setPaymentMode(e.target.value)}
+              className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
+            >
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI / Online</option>
+              <option value="Card">Card</option>
+              <option value="Net Banking">Net Banking</option>
+            </select>
+          </div>
         </div>
 
-        <div className="lg:col-span-3">
-          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Payment Mode</label>
-          <select
-            value={paymentMode}
-            onChange={(e) => setPaymentMode(e.target.value)}
-            className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
-          >
-            <option value="Cash">Cash</option>
-            <option value="UPI">UPI / Online</option>
-            <option value="Card">Card</option>
-            <option value="Net Banking">Net Banking</option>
-          </select>
+        {/* Itemized Fee Bifurcation Table */}
+        <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+          <div className="px-4 py-3 bg-slate-100/70 border-b border-slate-200 flex items-center justify-between">
+            <span className="text-[11px] font-black text-slate-700 uppercase tracking-wider">Fee Amount Bifurcation</span>
+            <span className="text-[10px] font-bold text-slate-500">{feeItems.length} item{feeItems.length === 1 ? '' : 's'}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 border-b border-slate-100 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
+                <tr>
+                  <th className="px-4 py-2.5 text-left">Fee Head / Category</th>
+                  <th className="px-4 py-2.5 text-left">Particulars</th>
+                  <th className="px-3 py-2.5 text-center w-20">Qty</th>
+                  <th className="px-3 py-2.5 text-right w-28">Rate (₹)</th>
+                  <th className="px-4 py-2.5 text-right w-28">Amount (₹)</th>
+                  <th className="px-3 py-2.5 text-center w-20">Remove</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {feeItems.map((it) => (
+                  <tr key={it.id}>
+                    <td className="px-4 py-2.5 font-bold text-slate-600 text-[11px] whitespace-nowrap">{it.category}</td>
+                    <td className="px-4 py-2">
+                      <input
+                        type="text"
+                        value={it.name}
+                        onChange={(e) => handleUpdateFeeItem(it.id, 'name', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none focus:border-brand-primary"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min={1}
+                        value={it.qty}
+                        onChange={(e) => handleUpdateFeeItem(it.id, 'qty', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-center font-mono outline-none focus:border-brand-primary"
+                      />
+                    </td>
+                    <td className="px-3 py-2">
+                      <input
+                        type="number"
+                        min={0}
+                        value={it.rate}
+                        onChange={(e) => handleUpdateFeeItem(it.id, 'rate', e.target.value)}
+                        className="w-full bg-slate-50 border border-slate-200 rounded-lg px-2 py-1.5 text-xs font-bold text-right font-mono outline-none focus:border-brand-primary"
+                      />
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono font-black text-slate-800">
+                      ₹{(it.qty * it.rate).toFixed(2)}
+                    </td>
+                    <td className="px-3 py-2.5 text-center">
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveFeeItem(it.id)}
+                        title="Remove fee head"
+                        className="p-1.5 bg-red-50 text-red-500 border border-red-200 rounded-lg hover:bg-red-500 hover:text-white transition-all"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {feeItems.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="p-6 text-center text-slate-400 italic text-xs">
+                      No fee heads added yet. Add consultation fee or clinical procedure charge below.
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Add Fee Head / Clinical Procedure Row */}
+          <div className="p-4 bg-brand-primary/5 border-t border-slate-200 grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div className="sm:col-span-3">
+              <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Fee Head</label>
+              <select
+                value={newHeadCategory}
+                onChange={(e) => setNewHeadCategory(e.target.value)}
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold outline-none focus:border-brand-primary"
+              >
+                <option>Clinical Procedure / Service Charge</option>
+                <option>Consultation Fee</option>
+                <option>Registration Fee</option>
+                <option>Investigation / Lab Charge</option>
+                <option>Nursing / Dressing Charge</option>
+                <option>Other Charges</option>
+              </select>
+            </div>
+            <div className="sm:col-span-4">
+              <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Particulars</label>
+              <input
+                type="text"
+                value={newHeadName}
+                onChange={(e) => setNewHeadName(e.target.value)}
+                placeholder="e.g. Syringing, IOP Check, Dressing..."
+                className="w-full bg-white border border-slate-200 rounded-xl px-3 py-2 text-xs font-semibold outline-none focus:border-brand-primary"
+              />
+            </div>
+            <div className="sm:col-span-1">
+              <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Qty</label>
+              <input
+                type="number"
+                min={1}
+                value={newHeadQty}
+                onChange={(e) => setNewHeadQty(Math.max(1, Number(e.target.value) || 1))}
+                className="w-full bg-white border border-slate-200 rounded-xl px-2 py-2 text-xs font-bold text-center font-mono outline-none focus:border-brand-primary"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="block text-[9px] font-bold text-slate-500 uppercase tracking-wider mb-1">Amount (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={newHeadRate}
+                onChange={(e) => setNewHeadRate(e.target.value)}
+                placeholder="0"
+                className="w-full bg-white border border-slate-200 rounded-xl px-2.5 py-2 text-xs font-bold text-right font-mono outline-none focus:border-brand-primary"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <button
+                type="button"
+                onClick={handleAddFeeHead}
+                className="w-full py-2 bg-brand-primary text-white rounded-xl text-xs font-bold hover:bg-brand-secondary transition-all"
+              >
+                + Add Charge
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div className="lg:col-span-8">
-          <label className="block text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Receipt Particulars</label>
-          <input
-            value={particulars}
-            onChange={(e) => setParticulars(e.target.value)}
-            className="w-full bg-white rounded-xl p-3 text-sm border border-slate-200 outline-none focus:border-brand-primary font-medium"
-            placeholder="e.g. OPD Consultation Fee / Follow-up Consultation"
-          />
-        </div>
-
-        <div className="lg:col-span-4 flex items-end">
+        {/* Totals & Submit */}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pt-2">
+          <div className="flex flex-wrap items-center gap-6">
+            <div>
+              <span className="text-[10px] font-bold text-slate-400 uppercase block">Subtotal</span>
+              <span className="text-lg font-mono font-black text-slate-700">₹{feeSubtotal.toFixed(2)}</span>
+            </div>
+            <div>
+              <label className="text-[10px] font-bold text-slate-400 uppercase block mb-0.5">Discount (₹)</label>
+              <input
+                type="number"
+                min={0}
+                value={discountAmt || ''}
+                onChange={(e) => setDiscountAmt(Math.max(0, Number(e.target.value) || 0))}
+                placeholder="0"
+                className="w-24 bg-white border border-slate-200 rounded-lg px-2.5 py-1 text-right text-sm font-mono font-bold outline-none focus:border-emerald-500"
+              />
+            </div>
+            <div className="px-4 py-2 bg-emerald-50 border border-emerald-200 rounded-xl">
+              <span className="text-[10px] font-bold text-emerald-700 uppercase block">Total Fee Payable</span>
+              <span className="text-2xl font-mono font-black text-emerald-700">₹{feeTotal.toLocaleString('en-IN')}.00</span>
+            </div>
+          </div>
           <button
             type="submit"
-            className="w-full py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
+            className="px-6 py-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-lg shadow-emerald-600/20 transition-all flex items-center justify-center gap-2"
           >
             <ICONS.Reports size={15} />
             Generate & Print Fee Receipt
@@ -2096,15 +2685,46 @@ function FeeReceiptView() {
                   <td className="px-5 py-3 font-mono text-xs font-bold text-slate-600">{b.id}</td>
                   <td className="px-4 py-3 text-xs text-slate-500">{b.date}</td>
                   <td className="px-4 py-3 text-sm font-bold text-slate-800">{b.patient}</td>
-                  <td className="px-4 py-3 text-xs text-slate-600">{b.doctor || b.type || 'OPD'}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">
+                    <div>{b.doctor || b.type || 'OPD'}</div>
+                    {b.cartItems && b.cartItems.length > 0 && (
+                      <span className="text-[10px] text-slate-400">{b.cartItems.length} fee head{b.cartItems.length === 1 ? '' : 's'}</span>
+                    )}
+                  </td>
                   <td className="px-4 py-3 text-right font-mono text-sm font-black text-slate-800">₹{Number(b.amount || 0).toLocaleString()}.00</td>
                   <td className="px-5 py-3 text-center">
-                    <button
-                      onClick={() => setActiveReceipt(b)}
-                      className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold hover:bg-emerald-600 hover:text-white transition-all"
-                    >
-                      Fee Receipt
-                    </button>
+                    <div className="flex items-center justify-center gap-2">
+                      <button
+                        onClick={() => setActiveReceipt(b)}
+                        className="px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-lg text-xs font-bold hover:bg-emerald-600 hover:text-white transition-all"
+                      >
+                        Fee Receipt
+                      </button>
+                      {confirmDeleteId === b.id ? (
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => handleDeleteSavedBill(b.id)}
+                            className="px-2 py-1.5 bg-red-600 text-white rounded-lg text-[10px] font-bold hover:bg-red-700"
+                          >
+                            Confirm
+                          </button>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-2 py-1.5 bg-slate-100 text-slate-600 rounded-lg text-[10px] font-bold hover:bg-slate-200"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          onClick={() => setConfirmDeleteId(b.id)}
+                          title="Remove receipt"
+                          className="p-1.5 bg-red-50 text-red-500 border border-red-200 rounded-lg hover:bg-red-500 hover:text-white transition-all"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

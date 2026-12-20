@@ -175,14 +175,33 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
             </button>
             <button 
               onClick={() => {
+                const mappedCartItems = charges.map((c: any) => ({
+                  name: c.category === 'Consultant Charges' || c.category === 'Visiting Doctor & Staff Fee'
+                    ? `${c.name || 'Consultation'}${c.doctor ? ` (${c.doctor})` : ''}`
+                    : (c.name || c.category),
+                  category: c.category,
+                  qty: c.category === 'Bed Charges' ? Number(c.days || 1) : Number(c.qty || 1),
+                  rate: Number(c.rate || 0),
+                  total: Number(c.total || 0),
+                }));
                 const bill = {
                   id: `B-${Date.now().toString().slice(-6)}`,
                   patient: selectedPatient?.name,
+                  phone: selectedPatient?.mobile || 'N/A',
                   doctor: selectedPatient?.doctor || doctorsList[0]?.name || '',
                   type: 'IPD',
+                  description: `IPD Comprehensive Bill (${charges.length} item${charges.length === 1 ? '' : 's'})`,
                   date: new Date().toLocaleDateString('en-IN'),
+                  time: new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }),
                   items: charges.length,
+                  cartItems: mappedCartItems,
+                  subtotal: grandTotal,
+                  discount,
+                  refund,
+                  rounding: roundOff,
                   amount: netTotal,
+                  paidAmount: netTotal,
+                  dueAmount: 0,
                   status: 'Completed',
                   payment: 'Cash'
                 };
@@ -265,8 +284,8 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                               <td className="px-4 py-3 text-right">₹ {c.rate.toFixed(2)}</td>
                               <td className="px-4 py-3 text-right font-bold flex items-center justify-end gap-2">
                                  <span>₹ {c.total.toFixed(2)}</span>
-                                 <button onClick={() => removeItem(c.id)} className="p-1 text-red-400 hover:text-red-600 print:hidden">
-                                  <ICONS.Plus className="rotate-45" size={14} />
+                                 <button onClick={() => removeItem(c.id)} title="Remove item" className="px-2 py-0.5 bg-red-50 text-red-600 rounded hover:bg-red-100 print:hidden font-bold text-[10px]">
+                                  ✕ Remove
                                  </button>
                               </td>
                            </tr>
@@ -302,8 +321,8 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                               <td className="px-4 py-3">{c.referrer}</td>
                               <td className="px-4 py-3 text-right font-black flex items-center justify-end gap-2">
                                  <span>₹ {c.total.toFixed(2)}</span>
-                                 <button onClick={() => removeItem(c.id)} className="p-1 text-red-400 hover:text-red-600 print:hidden">
-                                  <ICONS.Plus className="rotate-45" size={14} />
+                                 <button onClick={() => removeItem(c.id)} title="Remove item" className="px-2 py-0.5 bg-red-50 text-red-600 rounded hover:bg-red-100 print:hidden font-bold text-[10px]">
+                                  ✕ Remove
                                  </button>
                               </td>
                            </tr>
@@ -401,6 +420,51 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                </div>
             </div>
 
+            {/* Clinical Procedure / Service & Surgical Items Section */}
+            <div className="w-full px-8 mb-8">
+               <div className="overflow-hidden border border-indigo-200 rounded-2xl">
+                  <div className="bg-indigo-50 px-6 py-3 flex justify-between items-center border-b border-indigo-200">
+                     <h3 className="text-sm font-black text-indigo-800 uppercase tracking-widest mx-auto">Clinical Procedures, Services & Surgical Items</h3>
+                  </div>
+                  <table className="w-full text-[10px]">
+                     <thead className="bg-indigo-600 text-white">
+                        <tr>
+                           <th className="px-4 py-2 text-left">Date</th>
+                           <th className="px-4 py-2 text-left">Category</th>
+                           <th className="px-4 py-2 text-left">Procedure / Item Name</th>
+                           <th className="px-4 py-2 text-right">Qty</th>
+                           <th className="px-4 py-2 text-right">Rate (₹)</th>
+                           <th className="px-4 py-2 text-right">Amount (₹)</th>
+                        </tr>
+                     </thead>
+                     <tbody className="divide-y divide-indigo-50">
+                        {charges.filter(c => c.category === 'Clinical Procedure / Service' || c.category === 'Surgical Items & Materials' || c.category === 'Visiting Doctor & Staff Fee').map((c) => (
+                           <tr key={c.id}>
+                              <td className="px-4 py-3">{formatDate(c.date)}</td>
+                              <td className="px-4 py-3 font-semibold text-indigo-700">{c.category}</td>
+                              <td className="px-4 py-3 font-bold text-slate-700">{c.name}</td>
+                              <td className="px-4 py-3 text-right">{c.qty}</td>
+                              <td className="px-4 py-3 text-right">₹ {Number(c.rate || 0).toFixed(2)}</td>
+                              <td className="px-4 py-3 text-right font-black text-indigo-900 tabular-nums flex items-center justify-end gap-2">
+                                 <span>₹ {c.total.toFixed(2)}</span>
+                                 <button onClick={() => removeItem(c.id)} title="Remove item" className="px-2 py-0.5 bg-red-50 text-red-600 rounded hover:bg-red-100 print:hidden font-bold text-[10px]">✕ Remove</button>
+                              </td>
+                           </tr>
+                        ))}
+                        {charges.filter(c => c.category === 'Clinical Procedure / Service' || c.category === 'Surgical Items & Materials' || c.category === 'Visiting Doctor & Staff Fee').length === 0 && (
+                          <tr><td colSpan={6} className="p-6 text-center text-slate-300 italic">No clinical procedure / service charges added</td></tr>
+                        )}
+                     </tbody>
+                     <tfoot className="bg-indigo-50">
+                        <tr>
+                           <td colSpan={5} className="px-4 py-2 text-right font-black uppercase text-[10px]">Procedures & Items Total</td>
+                           <td className="px-4 py-2 text-right font-black">₹ {charges.filter(c => c.category === 'Clinical Procedure / Service' || c.category === 'Surgical Items & Materials' || c.category === 'Visiting Doctor & Staff Fee').reduce((sum, item) => sum + item.total, 0).toFixed(2)}</td>
+                        </tr>
+                     </tfoot>
+                  </table>
+               </div>
+            </div>
+
             {/* OT Charges Section */}
             <div className="w-full px-8 mb-8">
                <div className="overflow-hidden border border-slate-200 rounded-2xl">
@@ -429,7 +493,7 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                               <td className="px-4 py-3 font-medium">{c.tech}</td>
                               <td className="px-4 py-3 text-right font-black text-slate-800 tabular-nums flex items-center justify-end gap-2">
                                  <span>₹ {c.total.toLocaleString()}</span>
-                                 <button onClick={() => removeItem(c.id)} className="p-1 px-2 bg-red-50 text-red-500 rounded hover:bg-red-100 print:hidden font-bold">✕</button>
+                                 <button onClick={() => removeItem(c.id)} title="Remove item" className="px-2 py-0.5 bg-red-50 text-red-600 rounded hover:bg-red-100 print:hidden font-bold text-[10px]">✕ Remove</button>
                               </td>
                            </tr>
                         ))}
@@ -454,7 +518,9 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                   <div className="bg-white">
                      {[
                         { label: 'Bed Charges', value: charges.filter(c => c.category === 'Bed Charges').reduce((s, i) => s + i.total, 0), icon: 'Dashboard' },
-                        { label: 'Consultant Register', value: charges.filter(c => c.category === 'Consultant Charges').reduce((s, i) => s + i.total, 0), icon: 'Patients' },
+                        { label: 'Consultant & Staff Charges', value: charges.filter(c => c.category === 'Consultant Charges' || c.category === 'Visiting Doctor & Staff Fee').reduce((s, i) => s + i.total, 0), icon: 'Patients' },
+                        { label: 'Clinical Procedure / Service', value: charges.filter(c => c.category === 'Clinical Procedure / Service').reduce((s, i) => s + i.total, 0), icon: 'Reports', color: 'text-indigo-700' },
+                        { label: 'Surgical Items & Materials', value: charges.filter(c => c.category === 'Surgical Items & Materials').reduce((s, i) => s + i.total, 0), icon: 'Settings' },
                         { label: 'Pharmacy Bill', value: charges.filter(c => c.category === 'Pharmacy Bill').reduce((s, i) => s + i.total, 0), icon: 'Billing' },
                         { label: 'Lab/Investigations', value: charges.filter(c => c.category === 'Investigation Charges').reduce((s, i) => s + i.total, 0), icon: 'Search' },
                         { label: 'Operation Bill', value: charges.filter(c => c.category === 'Operation Charges').reduce((s, i) => s + i.total, 0), icon: 'Settings', color: 'text-orange-600' },
@@ -502,17 +568,6 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                               placeholder="0.00"
                            />
                         </div>
-                     </div>
-
-                      <div className="flex items-center justify-between gap-4">
-                        <span className="text-sm text-slate-500 font-medium">Refund / Advance</span>
-                        <input 
-                           type="number" 
-                           value={refund || ''}
-                           onChange={e => setRefund(Number(e.target.value))}
-                           placeholder="0.00"
-                           className="w-20 bg-white border border-slate-200 rounded-lg px-2 py-1 text-right text-sm font-bold no-spinner" 
-                        />
                      </div>
 
                      {(discount > 0 || roundOff !== 0 || refund > 0) && (
@@ -603,6 +658,7 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                         }
                       }}
                     >
+                      <option>Clinical Procedure / Service</option>
                       <option>Bed Charges</option>
                       <option>Consultant Charges</option>
                       <option>Visiting Doctor & Staff Fee</option>
@@ -731,13 +787,20 @@ export function ManualBillingModal({ onClose }: { onClose: () => void }) {
                     </div>
                   )}
 
-                  {(newItem.category === 'Operation Charges' || newItem.category === 'Pharmacy Bill' || newItem.category === 'Investigation Charges') && (
+                  {(newItem.category === 'Clinical Procedure / Service' || newItem.category === 'Operation Charges' || newItem.category === 'Pharmacy Bill' || newItem.category === 'Investigation Charges') && (
                     <div className="space-y-4">
                       <div>
-                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">Item/Service Name</label>
+                        <label className="block text-[10px] font-bold text-slate-400 uppercase tracking-widest mb-1.5">
+                          {newItem.category === 'Clinical Procedure / Service' ? 'Clinical Procedure / Service Name' : 'Item/Service Name'}
+                        </label>
                         <input 
                           className="w-full bg-slate-50 rounded-xl p-3 text-sm border border-slate-200"
-                          placeholder={newItem.category === 'Pharmacy Bill' ? "Medicine Total" : newItem.category === 'Investigation Charges' ? "e.g. Lab Test" : "e.g. Lens / OT Charge"}
+                          placeholder={
+                            newItem.category === 'Clinical Procedure / Service' ? "e.g. Syringing, Epilation, Dressing, Foreign Body Removal" :
+                            newItem.category === 'Pharmacy Bill' ? "Medicine Total" :
+                            newItem.category === 'Investigation Charges' ? "e.g. Lab Test" :
+                            "e.g. Lens / OT Charge"
+                          }
                           value={newItem.name}
                           onChange={e => setNewItem({...newItem, name: e.target.value})}
                         />

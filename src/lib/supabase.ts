@@ -463,6 +463,7 @@ CREATE TABLE IF NOT EXISTS public.purchase_entries (
 ALTER TABLE public.purchase_entries ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow public select purchase_entries" ON public.purchase_entries FOR SELECT USING (true);
 CREATE POLICY "Allow public insert purchase_entries" ON public.purchase_entries FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update purchase_entries" ON public.purchase_entries FOR UPDATE USING (true);
 
 CREATE TABLE IF NOT EXISTS public.medicine_master (
     id TEXT PRIMARY KEY,
@@ -477,6 +478,32 @@ CREATE TABLE IF NOT EXISTS public.medicine_master (
 ALTER TABLE public.medicine_master ENABLE ROW LEVEL SECURITY;
 CREATE POLICY "Allow public select medicine_master" ON public.medicine_master FOR SELECT USING (true);
 CREATE POLICY "Allow public insert medicine_master" ON public.medicine_master FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update medicine_master" ON public.medicine_master FOR UPDATE USING (true);
+
+CREATE TABLE IF NOT EXISTS public.pharmacy_vendors (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    phone TEXT,
+    gstin TEXT,
+    address TEXT,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.pharmacy_vendors ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select pharmacy_vendors" ON public.pharmacy_vendors FOR SELECT USING (true);
+CREATE POLICY "Allow public insert pharmacy_vendors" ON public.pharmacy_vendors FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update pharmacy_vendors" ON public.pharmacy_vendors FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete pharmacy_vendors" ON public.pharmacy_vendors FOR DELETE USING (true);
+
+CREATE TABLE IF NOT EXISTS public.medicine_units (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL UNIQUE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT NOW()
+);
+ALTER TABLE public.medicine_units ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Allow public select medicine_units" ON public.medicine_units FOR SELECT USING (true);
+CREATE POLICY "Allow public insert medicine_units" ON public.medicine_units FOR INSERT WITH CHECK (true);
+CREATE POLICY "Allow public update medicine_units" ON public.medicine_units FOR UPDATE USING (true);
+CREATE POLICY "Allow public delete medicine_units" ON public.medicine_units FOR DELETE USING (true);
 
 CREATE TABLE IF NOT EXISTS public.eye_tests_master (
     id TEXT PRIMARY KEY,

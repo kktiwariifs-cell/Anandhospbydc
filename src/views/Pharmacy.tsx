@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { Routes, Route, useNavigate, useLocation } from 'react-router-dom';
 import { ICONS } from '../constants';
 import { motion, AnimatePresence } from 'motion/react';
-import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings, getDoctors, getIPDAdmissions, getPharmacyVendors, savePharmacyVendor, getMedicineUnits, saveMedicineUnit, savePurchaseEntry } from '../lib/store';
+import { getPharmacySales, savePharmacySale, getPharmacyInventory, addPharmacyStock, savePharmacyInventory, getPatients, getHospitalSettings, getDoctors, getIPDAdmissions, getPharmacyVendors, savePharmacyVendor, getMedicineUnits, saveMedicineUnit, savePurchaseEntry, saveMedicineMaster } from '../lib/store';
 
 export default function Pharmacy() {
   const navigate = useNavigate();
@@ -151,7 +151,9 @@ function MedicineMaster() {
       alert('Please enter Product Name.');
       return;
     }
-    const formatted = { ...newMed, product: newMed.product.trim(), unit: newMed.unit || 'Strips' };
+    const existingMed = editingIndex !== null && editingIndex >= 0 && editingIndex < medicines.length ? medicines[editingIndex] : null;
+    const medId = existingMed?.id || `MED-${newMed.product.trim().toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 24)}-${Date.now().toString().slice(-4)}`;
+    const formatted = { ...newMed, id: medId, product: newMed.product.trim(), unit: newMed.unit || 'Strips' };
     let updated: any[];
     if (editingIndex !== null && editingIndex >= 0 && editingIndex < medicines.length) {
       updated = medicines.map((m: any, idx: number) => (idx === editingIndex ? formatted : m));
@@ -160,6 +162,15 @@ function MedicineMaster() {
     }
     setMedicines(updated);
     localStorage.setItem('pharmacy_master_medicines', JSON.stringify(updated));
+    saveMedicineMaster({
+      id: medId,
+      name: formatted.product,
+      category: formatted.category,
+      hsnCode: formatted.hsn,
+      saltName: formatted.generic,
+      boxSize: formatted.boxSize,
+      unit: formatted.unit
+    });
     window.dispatchEvent(new Event('storage'));
     setShowAdd(false);
     setEditingIndex(null);

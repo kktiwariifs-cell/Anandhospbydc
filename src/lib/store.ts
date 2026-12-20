@@ -118,23 +118,37 @@ export const syncAllDataWithSupabase = async () => {
 
     const { data: billData } = await supabase.from('bills').select('*').order('created_at', { ascending: false });
     if (billData) {
+      let existingLocalBills: any[] = [];
+      try {
+        existingLocalBills = JSON.parse(localStorage.getItem('hospital_bills') || '[]');
+      } catch {
+        existingLocalBills = [];
+      }
+      const localBillMap = new Map<string, any>(
+        existingLocalBills.map((lb: any) => [String(lb.id), lb])
+      );
+
       const formattedBills = billData
         .filter(b => !['B-9285', 'B-0054', 'B-9696'].includes(b.id) && !['Neha Gupta', 'Walk-in central Patient'].includes(b.patient))
-        .map(b => ({
-          id: b.id,
-          patient: b.patient,
-          type: b.type || 'OPD',
-          doctor: b.doctor,
-          date: b.date,
-          items: b.items || 1,
-          amount: Number(b.amount || 500),
-          paidAmount: Number(b.paid_amount || 500),
-          dueAmount: Number(b.due_amount || 0),
-          status: b.status || 'Completed',
-          payment: b.payment || 'Cash',
-          billImageUrl: b.bill_image_url,
-          phone: b.phone
-        }));
+        .map(b => {
+          const local = localBillMap.get(String(b.id)) || {};
+          return {
+            ...local,
+            id: b.id,
+            patient: b.patient,
+            type: b.type || local.type || 'OPD',
+            doctor: b.doctor ?? local.doctor,
+            date: b.date || local.date,
+            items: b.items || local.items || 1,
+            amount: Number(b.amount ?? local.amount ?? 500),
+            paidAmount: Number(b.paid_amount ?? local.paidAmount ?? b.amount ?? 500),
+            dueAmount: Number(b.due_amount ?? local.dueAmount ?? 0),
+            status: b.status || local.status || 'Completed',
+            payment: b.payment || local.payment || 'Cash',
+            billImageUrl: b.bill_image_url ?? local.billImageUrl,
+            phone: b.phone ?? local.phone
+          };
+        });
       localStorage.setItem('hospital_bills', JSON.stringify(formattedBills));
     }
 
@@ -323,6 +337,49 @@ export const syncAllDataWithSupabase = async () => {
     const { data: medMasterData } = await supabase.from('medicine_master').select('*');
     if (medMasterData && medMasterData.length > 0) {
       localStorage.setItem('medicine_master', JSON.stringify(medMasterData));
+      const existingLocalMasterRaw = localStorage.getItem('pharmacy_master_medicines');
+      const existingLocalMaster: any[] = existingLocalMasterRaw ? JSON.parse(existingLocalMasterRaw) : [];
+      const mappedFromDb = medMasterData.map((m: any) => ({
+        id: m.id,
+        category: m.category || 'Tablet',
+        product: m.name,
+        generic: m.salt_name || '',
+        hsn: m.hsn_code || '3004',
+        boxSize: m.box_size || '10x10',
+        unit: m.unit || 'Strips'
+      }));
+      const merged = [...mappedFromDb];
+      for (const localItem of existingLocalMaster) {
+        if (!merged.some(dbItem => dbItem.product.toLowerCase() === String(localItem.product || '').toLowerCase())) {
+          merged.push(localItem);
+        }
+      }
+      localStorage.setItem('pharmacy_master_medicines', JSON.stringify(merged));
+    }
+
+    // 20b. Sync Pharmacy Vendors
+    const { data: vendorsData } = await supabase.from('pharmacy_vendors').select('*').order('created_at', { ascending: false });
+    if (vendorsData && vendorsData.length > 0) {
+      localStorage.setItem('pharmacy_vendors', JSON.stringify(vendorsData.map((v: any) => ({
+        id: v.id,
+        name: v.name,
+        phone: v.phone || '',
+        gstin: v.gstin || '',
+        address: v.address || ''
+      }))));
+    }
+
+    // 20c. Sync Medicine Units
+    const { data: unitsData } = await supabase.from('medicine_units').select('*');
+    if (unitsData && unitsData.length > 0) {
+      const mergedUnits = [...DEFAULT_MEDICINE_UNITS];
+      for (const u of unitsData) {
+        const cleanName = String(u.name || '').trim();
+        if (cleanName && !mergedUnits.some(x => x.toLowerCase() === cleanName.toLowerCase())) {
+          mergedUnits.push(cleanName);
+        }
+      }
+      localStorage.setItem('pharmacy_medicine_units', JSON.stringify(mergedUnits));
     }
 
     // 21. Sync Eye Tests Master
@@ -737,6 +794,9 @@ export const savePharmacyVendor = (vendor: { id?: string; name: string; phone?: 
   }
   localStorage.setItem('pharmacy_vendors', JSON.stringify(list));
   window.dispatchEvent(new Event('storage'));
+  supabase.from('pharmacy_vendors').upsert(record).then(({ error }) => {
+    if (error) console.warn('Error saving vendor to Supabase:', error);
+  });
   return list;
 };
 
@@ -781,6 +841,10 @@ export const saveMedicineUnit = (unitName: string): string[] => {
     const updated = [...units, clean];
     localStorage.setItem('pharmacy_medicine_units', JSON.stringify(updated));
     window.dispatchEvent(new Event('storage'));
+    const unitId = `UNIT-${clean.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    supabase.from('medicine_units').upsert({ id: unitId, name: clean }).then(({ error }) => {
+      if (error) console.warn('Error saving medicine unit to Supabase:', error);
+    });
     return updated;
   }
   return units;
