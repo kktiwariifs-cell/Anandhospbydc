@@ -227,11 +227,11 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
         exit={{ scale: 0.9, opacity: 0 }}
         className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl flex flex-col"
       >
-        <div className="flex-1 bg-white print-content">
-          <div className="p-8 text-center border-b border-dashed border-slate-200">
-            <div className="flex flex-col items-center mb-4">
+        <div className="flex-1 bg-white print-content print-half-page print:border print:border-slate-800 print:rounded-lg print:p-2">
+          <div className="p-8 print:p-2.5 text-center border-b border-dashed border-slate-200">
+            <div className="flex flex-col items-center mb-4 print:mb-1.5">
               {settings.logoUrl ? (
-                <img src={settings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mb-2" />
+                <img src={settings.logoUrl} alt="Hospital Logo" className="h-16 print:h-10 max-w-[200px] object-contain mb-2 print:mb-1" />
               ) : (
                 <div className="flex items-center gap-2 mb-1">
                   <div className="w-8 h-8 bg-[#cc0066] text-white flex items-center justify-center rounded-sm font-bold text-xl">
@@ -243,15 +243,15 @@ function TokenPrint({ patient, onClose }: { patient: any, onClose: () => void })
                   </div>
                 </div>
               )}
-              <h3 className="text-lg font-black text-slate-800 tracking-tight text-center">{settings.hospitalName || 'Anand Hospital and Eye Care Center'}</h3>
-              <p className="text-[10px] text-slate-500 font-medium text-center">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-              <p className="text-[10px] text-slate-500 font-bold text-center mt-0.5">Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
+              <h3 className="text-lg print:text-sm font-black text-slate-800 tracking-tight text-center leading-tight">{settings.hospitalName || 'Anand Hospital and Eye Care Center'}</h3>
+              <p className="text-[10px] print:text-[9px] text-slate-500 font-medium text-center">{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+              <p className="text-[10px] print:text-[9px] text-slate-500 font-bold text-center mt-0.5">Phone: {settings.phoneNumbers || '+91 7015022218'}</p>
             </div>
           </div>
           
-          <div className="p-6">
-            <div className="text-center mb-6 print:mt-4">
-              <p className="text-xs text-brand-primary font-bold uppercase tracking-widest border-b border-brand-primary/20 pb-2 inline-block px-4">OPD Fee Receipt / Token</p>
+          <div className="p-6 print:p-2.5">
+            <div className="text-center mb-6 print:mb-2 print:mt-0">
+              <p className="text-xs print:text-[10px] text-brand-primary font-bold uppercase tracking-widest border-b border-brand-primary/20 pb-2 print:pb-1 inline-block px-4">OPD Fee Receipt / Token</p>
             </div>
 
             <div className="border border-slate-200 rounded-lg overflow-hidden bg-white">

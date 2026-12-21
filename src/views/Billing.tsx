@@ -643,81 +643,81 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
           >
             <motion.div 
               initial={{ scale: 0.92, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.92, y: 20 }}
-              className="print-content bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border-none print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-none"
+              className="print-content print-half-page bg-white rounded-3xl w-full max-w-2xl overflow-hidden shadow-2xl border border-slate-100 my-8 print:border print:border-slate-800 print:shadow-none print:m-0 print:w-full print:max-w-none print:rounded-lg"
             >
               {/* Receipt Header Banner */}
-              <div className="p-6 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
-                <div className="flex items-center gap-3">
+              <div className="p-6 print:px-4 print:py-2.5 bg-slate-900 text-white flex items-center justify-between print:bg-white print:text-black print:border-b-2 print:border-black">
+                <div className="flex items-center gap-3 print:gap-2.5">
                   {hospitalSettings.logoUrl ? (
-                    <img src={hospitalSettings.logoUrl} alt="Logo" className="w-12 h-12 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
+                    <img src={hospitalSettings.logoUrl} alt="Logo" className="w-12 h-12 print:w-10 print:h-10 object-contain bg-white rounded-xl p-1 border border-slate-200 shrink-0" />
                   ) : (
                     <div className="w-10 h-10 bg-brand-primary/20 rounded-2xl flex items-center justify-center text-brand-secondary font-black text-xl border border-brand-primary/30 print:hidden shrink-0">
                       AH
                     </div>
                   )}
                   <div>
-                    <h3 className="font-bold text-lg tracking-tight font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
-                    <p className="text-[10px] text-slate-300 print:text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'} | Reg No: {hospitalSettings.registrationId || 'REG-70150-UP'} | Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
+                    <h3 className="font-bold text-lg print:text-sm print:font-black tracking-tight font-display uppercase">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h3>
+                    <p className="text-[10px] print:text-[9px] text-slate-300 print:text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'} | Reg No: {hospitalSettings.registrationId || 'REG-70150-UP'} | Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <span className="px-3 py-1 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
+                <div className="text-right shrink-0">
+                  <span className="px-3 py-1 print:px-2 print:py-0.5 bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 rounded-full text-[10px] print:text-[9px] font-bold uppercase tracking-wider print:border-slate-800 print:text-black">
                     TAX INVOICE - PAID
                   </span>
-                  <p className="text-xs font-mono text-slate-300 mt-1 print:text-black font-bold">#{generatedInvoice.id}</p>
+                  <p className="text-xs print:text-[10px] font-mono text-slate-300 mt-1 print:mt-0.5 print:text-black font-bold">#{generatedInvoice.id}</p>
                 </div>
               </div>
 
               {/* Invoice Patient & Metadata Grid */}
-              <div className="p-6 bg-slate-50 border-b border-slate-100 grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
+              <div className="p-6 print:px-4 print:py-2 bg-slate-50 border-b border-slate-100 print:border-slate-300 grid grid-cols-2 sm:grid-cols-4 gap-4 print:gap-2 text-xs print:text-[10px]">
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Patient Name</span>
-                  <p className="font-bold text-slate-800 text-sm mt-0.5">{generatedInvoice.patient}</p>
+                  <span className="text-[10px] print:text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Patient Name</span>
+                  <p className="font-bold text-slate-800 text-sm print:text-[11px] mt-0.5 print:mt-0">{generatedInvoice.patient}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Bill Type / Dept</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{generatedInvoice.type} Service</p>
+                  <span className="text-[10px] print:text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Bill Type / Dept</span>
+                  <p className="font-bold text-slate-800 mt-0.5 print:mt-0">{generatedInvoice.type} Service</p>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Date & Time</span>
-                  <p className="font-bold text-slate-800 mt-0.5">{generatedInvoice.date} {generatedInvoice.time}</p>
+                  <span className="text-[10px] print:text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Date & Time</span>
+                  <p className="font-bold text-slate-800 mt-0.5 print:mt-0">{generatedInvoice.date} {generatedInvoice.time}</p>
                 </div>
                 <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">Payment Mode</span>
-                  <p className="font-bold text-emerald-600 mt-0.5">{generatedInvoice.paymentMode}</p>
+                  <span className="text-[10px] print:text-[8px] font-bold text-slate-400 uppercase tracking-wider block">Payment Mode</span>
+                  <p className="font-bold text-emerald-600 mt-0.5 print:mt-0">{generatedInvoice.paymentMode}</p>
                 </div>
               </div>
 
               {/* Itemized Services Table */}
-              <div className="p-6">
-                <table className="w-full text-xs">
+              <div className="p-6 print:px-4 print:py-2.5">
+                <table className="w-full text-xs print:text-[10px]">
                   <thead>
-                    <tr className="border-b border-slate-200 text-slate-400 font-bold uppercase text-[10px] text-left">
-                      <th className="pb-2">#</th>
-                      <th className="pb-2">Service / Material Description</th>
-                      <th className="pb-2 text-center">Qty</th>
-                      <th className="pb-2 text-right">Rate (₹)</th>
-                      <th className="pb-2 text-right">Amount (₹)</th>
+                    <tr className="border-b border-slate-200 print:border-slate-400 text-slate-400 print:text-slate-700 font-bold uppercase text-[10px] print:text-[9px] text-left">
+                      <th className="pb-2 print:pb-1">#</th>
+                      <th className="pb-2 print:pb-1">Service / Material Description</th>
+                      <th className="pb-2 print:pb-1 text-center">Qty</th>
+                      <th className="pb-2 print:pb-1 text-right">Rate (₹)</th>
+                      <th className="pb-2 print:pb-1 text-right">Amount (₹)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                     {generatedInvoice.items.map((it: any, idx: number) => (
                       <tr key={it.id || idx} className="py-2.5">
-                        <td className="py-2.5 font-bold text-slate-400">{idx + 1}</td>
-                        <td className="py-2.5">
-                          <div className="font-bold text-slate-800">{it.desc}</div>
-                          {it.category && <div className="text-[10px] text-slate-400 font-medium">{it.category}</div>}
+                        <td className="py-2.5 print:py-1 font-bold text-slate-400">{idx + 1}</td>
+                        <td className="py-2.5 print:py-1">
+                          <div className="font-bold text-slate-800 leading-tight">{it.desc}</div>
+                          {it.category && <div className="text-[10px] print:text-[8px] text-slate-400 font-medium leading-tight">{it.category}</div>}
                         </td>
-                        <td className="py-2.5 text-center font-mono">{it.qty}</td>
-                        <td className="py-2.5 text-right font-mono">₹{Number(it.rate).toLocaleString()}</td>
-                        <td className="py-2.5 text-right font-mono font-bold text-slate-900">₹{Number(it.amount).toLocaleString()}</td>
+                        <td className="py-2.5 print:py-1 text-center font-mono">{it.qty}</td>
+                        <td className="py-2.5 print:py-1 text-right font-mono">₹{Number(it.rate).toLocaleString()}</td>
+                        <td className="py-2.5 print:py-1 text-right font-mono font-bold text-slate-900">₹{Number(it.amount).toLocaleString()}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
 
                 {/* Calculation Totals */}
-                <div className="mt-6 pt-4 border-t border-slate-200 space-y-1.5 text-xs text-right">
+                <div className="mt-6 print:mt-2 pt-4 print:pt-2 border-t border-slate-200 print:border-slate-400 space-y-1.5 print:space-y-0.5 text-xs print:text-[10px] text-right">
                   <div className="flex justify-between text-slate-500 font-medium">
                     <span>Subtotal:</span>
                     <span className="font-mono font-bold">₹{generatedInvoice.subtotal.toLocaleString()}</span>
@@ -740,19 +740,19 @@ function BillEntry({ onShowManual }: { onShowManual?: () => void }) {
                       <span className="font-mono">{(generatedInvoice.rounding >= 0 ? '+' : '') + generatedInvoice.rounding.toFixed(2)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between text-slate-800 font-black text-sm pt-2 border-t border-slate-200">
+                  <div className="flex justify-between text-slate-800 font-black text-sm print:text-xs pt-2 print:pt-1 border-t border-slate-200 print:border-slate-800">
                     <span>Total Amount Paid:</span>
-                    <span className="font-mono text-emerald-600 text-lg">₹{generatedInvoice.total.toLocaleString()}.00</span>
+                    <span className="font-mono text-emerald-600 print:text-black text-lg print:text-sm">₹{generatedInvoice.total.toLocaleString()}.00</span>
                   </div>
                 </div>
 
                 {/* Print Footer / Signatures */}
-                <div className="mt-8 pt-6 border-t border-dashed border-slate-200 flex items-end justify-between text-[11px] text-slate-400">
+                <div className="mt-8 print:mt-4 pt-6 print:pt-2 border-t border-dashed border-slate-200 print:border-slate-400 flex items-end justify-between text-[11px] print:text-[9px] text-slate-400">
                   <div>
                     <p className="font-bold text-slate-600">Computer Generated Tax Invoice</p>
                     <p>Thank you for choosing Anand Hospital & Eye Care Center.</p>
                   </div>
-                  <div className="text-center border-t border-slate-300 pt-2 w-36">
+                  <div className="text-center border-t border-slate-300 pt-2 print:pt-1 w-36">
                     <span className="font-bold text-slate-700 block">Authorized Signatory</span>
                   </div>
                 </div>
@@ -1895,55 +1895,55 @@ function SalesRegister() {
               initial={{ scale: 0.95 }}
               animate={{ scale: 1 }}
               exit={{ scale: 0.95 }}
-              className="print-content bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200 print:border-none print:shadow-none print:rounded-none"
+              className="print-content print-half-page bg-white rounded-3xl p-8 print:p-0 max-w-lg w-full shadow-2xl border border-slate-200 print:border-none print:shadow-none print:rounded-none"
             >
-              <div id="printable-bill-receipt" className="border-2 border-slate-800 p-6 rounded-2xl bg-white text-slate-900">
-                <div className="text-center border-b-2 border-slate-800 pb-4 mb-4 flex flex-col items-center">
+              <div id="printable-bill-receipt" className="border-2 print:border border-slate-800 p-6 print:p-3 rounded-2xl print:rounded-lg bg-white text-slate-900">
+                <div className="text-center border-b-2 print:border-b border-slate-800 pb-4 mb-4 print:pb-2 print:mb-2 flex flex-col items-center">
                   {hospitalSettings.logoUrl && (
-                    <img src={hospitalSettings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mb-2" />
+                    <img src={hospitalSettings.logoUrl} alt="Hospital Logo" className="h-16 print:h-10 max-w-[200px] object-contain mb-2 print:mb-1" />
                   )}
-                  <h2 className="text-xl font-black uppercase tracking-wider text-slate-900 font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
-                  <p className="text-[11px] font-bold text-slate-700">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-                  <p className="text-[10px] text-slate-500 font-mono font-semibold">Reg. No: {hospitalSettings.registrationId || 'REG-70150-UP'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
+                  <h2 className="text-xl print:text-sm font-black uppercase tracking-wider text-slate-900 font-display leading-tight">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
+                  <p className="text-[11px] print:text-[9px] font-bold text-slate-700 leading-tight">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+                  <p className="text-[10px] print:text-[8.5px] text-slate-500 font-mono font-semibold">Reg. No: {hospitalSettings.registrationId || 'REG-70150-UP'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
                 </div>
 
-                <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-3 mb-4">
+                <div className="flex justify-between items-center text-xs print:text-[10px] font-bold border-b border-slate-200 pb-3 mb-4 print:pb-1.5 print:mb-2">
                   <div>
-                    <p className="text-slate-500 uppercase text-[10px]">Invoice / Bill No</p>
+                    <p className="text-slate-500 uppercase text-[10px] print:text-[8px]">Invoice / Bill No</p>
                     <p className="font-mono text-slate-800">{selectedSaleForPrint.id}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-slate-500 uppercase text-[10px]">Date & Time</p>
+                    <p className="text-slate-500 uppercase text-[10px] print:text-[8px]">Date & Time</p>
                     <p className="font-mono text-slate-800">{selectedSaleForPrint.date}</p>
                   </div>
                 </div>
 
-                <div className="space-y-2 text-xs mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
-                  <div className="flex justify-between">
+                <div className="space-y-2 print:space-y-0 print:grid print:grid-cols-2 print:gap-x-4 print:gap-y-1 text-xs print:text-[10px] mb-6 print:mb-2 bg-slate-50 p-4 print:px-2.5 print:py-1.5 rounded-xl print:rounded-md border border-slate-200">
+                  <div className="flex justify-between gap-2">
                     <span className="font-bold text-slate-500">Patient Name:</span>
-                    <span className="font-black text-slate-800">{selectedSaleForPrint.patient}</span>
+                    <span className="font-black text-slate-800 truncate">{selectedSaleForPrint.patient}</span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="font-bold text-slate-500">Department / Type:</span>
                     <span className="font-bold text-brand-primary">{selectedSaleForPrint.type}</span>
                   </div>
-                  <div className="flex justify-between">
+                  <div className="flex justify-between gap-2">
                     <span className="font-bold text-slate-500">Payment Mode:</span>
                     <span className="font-bold text-slate-700">{selectedSaleForPrint.payment || 'Cash'}</span>
                   </div>
                 </div>
 
                 {/* Amount Bifurcation Table */}
-                <div className="mb-4 text-xs border-t border-slate-200 pt-3">
-                  <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Fee / Amount Bifurcation</p>
-                  <table className="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
-                    <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] font-black">
+                <div className="mb-4 print:mb-2 text-xs print:text-[10px] border-t border-slate-200 pt-3 print:pt-1.5">
+                  <p className="text-[10px] print:text-[8.5px] font-black uppercase tracking-wider text-slate-500 mb-2 print:mb-1">Fee / Amount Bifurcation</p>
+                  <table className="w-full text-[11px] print:text-[9.5px] border border-slate-200 rounded-lg overflow-hidden">
+                    <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] print:text-[8px] font-black">
                       <tr>
-                        <th className="px-2 py-1.5 text-left w-7">#</th>
-                        <th className="px-2 py-1.5 text-left">Particulars / Fee Head</th>
-                        <th className="px-2 py-1.5 text-center w-12">Qty</th>
-                        <th className="px-2 py-1.5 text-right w-20">Rate (₹)</th>
-                        <th className="px-2 py-1.5 text-right w-24">Amount (₹)</th>
+                        <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-left w-7">#</th>
+                        <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-left">Particulars / Fee Head</th>
+                        <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-center w-12">Qty</th>
+                        <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-right w-20">Rate (₹)</th>
+                        <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-right w-24">Amount (₹)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
@@ -1961,14 +1961,14 @@ function SalesRegister() {
                         const rateVal = Number(it.rate ?? it.price ?? (qty > 0 ? totalVal / qty : totalVal));
                         return (
                           <tr key={idx}>
-                            <td className="px-2 py-1.5 text-slate-400 font-bold">{idx + 1}</td>
-                            <td className="px-2 py-1.5 text-slate-800 font-semibold">
+                            <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-slate-400 font-bold">{idx + 1}</td>
+                            <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-slate-800 font-semibold leading-tight">
                               {it.name || it.desc || 'Charge'}
-                              {it.category && <span className="block text-[9px] text-slate-400 font-normal">{it.category}</span>}
+                              {it.category && <span className="block text-[9px] print:text-[7.5px] text-slate-400 font-normal leading-tight">{it.category}</span>}
                             </td>
-                            <td className="px-2 py-1.5 text-center font-mono">{qty}</td>
-                            <td className="px-2 py-1.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
-                            <td className="px-2 py-1.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
+                            <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-center font-mono">{qty}</td>
+                            <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
+                            <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
                           </tr>
                         );
                       })}
@@ -1976,7 +1976,7 @@ function SalesRegister() {
                   </table>
                 </div>
 
-                <div className="border-t-2 border-slate-800 pt-3 mb-6 space-y-1 text-xs">
+                <div className="border-t-2 print:border-t border-slate-800 pt-3 mb-6 print:pt-1.5 print:mb-2 space-y-1 print:space-y-0.5 text-xs print:text-[10px]">
                   {Number(selectedSaleForPrint.discount || 0) > 0 && (
                     <div className="flex justify-between text-slate-600">
                       <span>Subtotal:</span>
@@ -2001,18 +2001,18 @@ function SalesRegister() {
                       <span className="font-mono">{(Number(selectedSaleForPrint.rounding) >= 0 ? '+' : '') + Number(selectedSaleForPrint.rounding).toFixed(2)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between items-center text-base font-black pt-1">
+                  <div className="flex justify-between items-center text-base print:text-xs font-black pt-1 print:pt-0.5">
                     <span>Total Amount Paid:</span>
                     <span className="font-mono text-slate-900">₹{Number(selectedSaleForPrint.amount || 0).toLocaleString()}.00</span>
                   </div>
                 </div>
 
-                <div className="pt-6 flex justify-between items-end text-[10px] text-slate-500">
+                <div className="pt-6 print:pt-3 flex justify-between items-end text-[10px] print:text-[8.5px] text-slate-500">
                   <div>
                     <p>Printed on: {new Date().toLocaleString()}</p>
                     <p className="italic font-medium">Computer Generated Receipt</p>
                   </div>
-                  <div className="text-center border-t border-slate-400 pt-2 px-4">
+                  <div className="text-center border-t border-slate-400 pt-2 print:pt-1 px-4">
                     <p className="font-bold text-slate-800">Authorized Signatory</p>
                   </div>
                 </div>
@@ -2052,70 +2052,70 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
         initial={{ scale: 0.95 }}
         animate={{ scale: 1 }}
         exit={{ scale: 0.95 }}
-        className="print-content bg-white rounded-3xl p-8 max-w-lg w-full shadow-2xl border border-slate-200 my-8 print:shadow-none print:border-none print:rounded-none"
+        className="print-content print-half-page bg-white rounded-3xl p-8 print:p-0 max-w-lg w-full shadow-2xl border border-slate-200 my-8 print:my-0 print:shadow-none print:border-none print:rounded-none"
       >
-        <div id="printable-fee-receipt" className="border-2 border-slate-800 p-6 rounded-2xl bg-white text-slate-900">
-          <div className="text-center border-b-2 border-slate-800 pb-4 mb-4 flex flex-col items-center">
+        <div id="printable-fee-receipt" className="border-2 print:border border-slate-800 p-6 print:p-3 rounded-2xl print:rounded-lg bg-white text-slate-900">
+          <div className="text-center border-b-2 print:border-b border-slate-800 pb-4 mb-4 print:pb-2 print:mb-2 flex flex-col items-center">
             {hospitalSettings.logoUrl && (
-              <img src={hospitalSettings.logoUrl} alt="Hospital Logo" className="h-16 max-w-[200px] object-contain mb-2" />
+              <img src={hospitalSettings.logoUrl} alt="Hospital Logo" className="h-16 print:h-10 max-w-[200px] object-contain mb-2 print:mb-1" />
             )}
-            <h2 className="text-xl font-black uppercase tracking-wider text-slate-900 font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
-            <p className="text-[11px] font-bold text-slate-700">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-            <p className="text-[10px] text-slate-500 font-mono font-semibold">Reg. No: {hospitalSettings.registrationId || 'REG-70150-UP'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
-            <span className="mt-2 px-3 py-0.5 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-full">
+            <h2 className="text-xl print:text-sm font-black uppercase tracking-wider text-slate-900 font-display leading-tight">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
+            <p className="text-[11px] print:text-[9px] font-bold text-slate-700 leading-tight">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+            <p className="text-[10px] print:text-[8.5px] text-slate-500 font-mono font-semibold">Reg. No: {hospitalSettings.registrationId || 'REG-70150-UP'} • Phone: {hospitalSettings.phoneNumbers || '+91 7015022218'}</p>
+            <span className="mt-2 print:mt-1 px-3 py-0.5 print:px-2 bg-slate-900 text-white text-[10px] print:text-[8.5px] font-black uppercase tracking-widest rounded-full">
               Official Fee Receipt
             </span>
           </div>
 
-          <div className="flex justify-between items-center text-xs font-bold border-b border-slate-200 pb-3 mb-4">
+          <div className="flex justify-between items-center text-xs print:text-[10px] font-bold border-b border-slate-200 pb-3 mb-4 print:pb-1.5 print:mb-2">
             <div>
-              <p className="text-slate-500 uppercase text-[10px]">Receipt / Bill No</p>
+              <p className="text-slate-500 uppercase text-[10px] print:text-[8px]">Receipt / Bill No</p>
               <p className="font-mono text-slate-800">{receipt.id || receipt.billNo}</p>
             </div>
             <div className="text-right">
-              <p className="text-slate-500 uppercase text-[10px]">Date</p>
+              <p className="text-slate-500 uppercase text-[10px] print:text-[8px]">Date</p>
               <p className="font-mono text-slate-800">{receipt.date || new Date().toLocaleDateString('en-IN')}</p>
             </div>
           </div>
 
-          <div className="space-y-2 text-xs mb-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
-            <div className="flex justify-between">
-              <span className="font-bold text-slate-500">Patient Name:</span>
-              <span className="font-black text-slate-800">{receipt.patient || receipt.patientName}</span>
+          <div className="space-y-2 print:space-y-0 print:grid print:grid-cols-2 print:gap-x-4 print:gap-y-1 text-xs print:text-[10px] mb-6 print:mb-2 bg-slate-50 p-4 print:px-2.5 print:py-1.5 rounded-xl print:rounded-md border border-slate-200">
+            <div className="flex justify-between gap-2">
+              <span className="font-bold text-slate-500 shrink-0">Patient Name:</span>
+              <span className="font-black text-slate-800 truncate">{receipt.patient || receipt.patientName}</span>
             </div>
             {receipt.phone && receipt.phone !== 'N/A' && (
-              <div className="flex justify-between">
-                <span className="font-bold text-slate-500">Mobile No:</span>
+              <div className="flex justify-between gap-2">
+                <span className="font-bold text-slate-500 shrink-0">Mobile No:</span>
                 <span className="font-mono font-bold text-slate-700">{receipt.phone}</span>
               </div>
             )}
             {receipt.doctor && (
-              <div className="flex justify-between">
-                <span className="font-bold text-slate-500">Consulting Doctor:</span>
-                <span className="font-bold text-slate-800">{receipt.doctor}</span>
+              <div className="flex justify-between gap-2">
+                <span className="font-bold text-slate-500 shrink-0">Doctor:</span>
+                <span className="font-bold text-slate-800 truncate">{receipt.doctor}</span>
               </div>
             )}
-            <div className="flex justify-between">
-              <span className="font-bold text-slate-500">Department / Particulars:</span>
-              <span className="font-bold text-brand-primary">{receipt.description || `${receipt.type || 'OPD'} Consultation Fee`}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="font-bold text-slate-500">Payment Mode:</span>
+            <div className="flex justify-between gap-2">
+              <span className="font-bold text-slate-500 shrink-0">Payment Mode:</span>
               <span className="font-bold text-emerald-700">{receipt.payment || receipt.paymentMode || 'Cash'}</span>
+            </div>
+            <div className="flex justify-between gap-2 print:col-span-2">
+              <span className="font-bold text-slate-500 shrink-0">Department / Particulars:</span>
+              <span className="font-bold text-brand-primary truncate">{receipt.description || `${receipt.type || 'OPD'} Consultation Fee`}</span>
             </div>
           </div>
 
           {/* Amount Bifurcation Table */}
-          <div className="mb-4 text-xs border-t border-slate-200 pt-3">
-            <p className="text-[10px] font-black uppercase tracking-wider text-slate-500 mb-2">Fee Receipt Amount Bifurcation</p>
-            <table className="w-full text-[11px] border border-slate-200 rounded-lg overflow-hidden">
-              <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] font-black">
+          <div className="mb-4 print:mb-2 text-xs print:text-[10px] border-t border-slate-200 pt-3 print:pt-1.5">
+            <p className="text-[10px] print:text-[8.5px] font-black uppercase tracking-wider text-slate-500 mb-2 print:mb-1">Fee Receipt Amount Bifurcation</p>
+            <table className="w-full text-[11px] print:text-[9.5px] border border-slate-200 rounded-lg overflow-hidden">
+              <thead className="bg-slate-100 text-slate-600 uppercase text-[9px] print:text-[8px] font-black">
                 <tr>
-                  <th className="px-2 py-1.5 text-left w-7">#</th>
-                  <th className="px-2 py-1.5 text-left">Particulars / Fee Head</th>
-                  <th className="px-2 py-1.5 text-center w-12">Qty</th>
-                  <th className="px-2 py-1.5 text-right w-20">Rate (₹)</th>
-                  <th className="px-2 py-1.5 text-right w-24">Amount (₹)</th>
+                  <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-left w-7">#</th>
+                  <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-left">Particulars / Fee Head</th>
+                  <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-center w-12">Qty</th>
+                  <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-right w-20">Rate (₹)</th>
+                  <th className="px-2 py-1.5 print:px-1.5 print:py-1 text-right w-24">Amount (₹)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -2134,14 +2134,14 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
                   const rateVal = Number(it.rate ?? it.price ?? (qty > 0 ? totalVal / qty : totalVal));
                   return (
                     <tr key={idx}>
-                      <td className="px-2 py-1.5 text-slate-400 font-bold">{idx + 1}</td>
-                      <td className="px-2 py-1.5 text-slate-800 font-semibold">
+                      <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-slate-400 font-bold">{idx + 1}</td>
+                      <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-slate-800 font-semibold leading-tight">
                         {it.name || it.desc || 'Fee Head'}
-                        {it.category && <span className="block text-[9px] text-slate-400 font-normal">{it.category}</span>}
+                        {it.category && <span className="block text-[9px] print:text-[7.5px] text-slate-400 font-normal leading-tight">{it.category}</span>}
                       </td>
-                      <td className="px-2 py-1.5 text-center font-mono">{qty}</td>
-                      <td className="px-2 py-1.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
-                      <td className="px-2 py-1.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
+                      <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-center font-mono">{qty}</td>
+                      <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-right font-mono">₹{rateVal.toFixed(2)}</td>
+                      <td className="px-2 py-1.5 print:px-1.5 print:py-0.5 text-right font-mono font-bold">₹{totalVal.toFixed(2)}</td>
                     </tr>
                   );
                 })}
@@ -2149,7 +2149,7 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
             </table>
           </div>
 
-          <div className="border-t-2 border-slate-800 pt-3 mb-6 space-y-1 text-xs">
+          <div className="border-t-2 print:border-t border-slate-800 pt-3 mb-6 print:pt-1.5 print:mb-2 space-y-1 print:space-y-0.5 text-xs print:text-[10px]">
             {(() => {
               const totalAmt = Number(receipt.amount ?? receipt.total ?? receipt.fees ?? 0);
               const disc = Number(receipt.discount || 0);
@@ -2184,12 +2184,12 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
                       <span className="font-mono">{(roundAmt >= 0 ? '+' : '') + roundAmt.toFixed(2)}</span>
                     </div>
                   )}
-                  <div className="flex justify-between items-center text-base font-black pt-1">
+                  <div className="flex justify-between items-center text-base print:text-xs font-black pt-1 print:pt-0.5">
                     <span>Fee Received:</span>
                     <span className="font-mono text-slate-900">₹{totalAmt.toLocaleString()}.00</span>
                   </div>
                   {dueAmt > 0 && (
-                    <div className="flex justify-between text-[11px] font-bold text-rose-600 pt-1 border-t border-dashed border-slate-200">
+                    <div className="flex justify-between text-[11px] print:text-[9px] font-bold text-rose-600 pt-1 print:pt-0.5 border-t border-dashed border-slate-200">
                       <span>Paid: ₹{paidAmt.toLocaleString()}.00</span>
                       <span>Balance Due: ₹{dueAmt.toLocaleString()}.00</span>
                     </div>
@@ -2199,12 +2199,12 @@ function FeeReceiptPrintModal({ receipt, hospitalSettings, onClose }: { receipt:
             })()}
           </div>
 
-          <div className="pt-6 flex justify-between items-end text-[10px] text-slate-500">
+          <div className="pt-6 print:pt-3 flex justify-between items-end text-[10px] print:text-[8.5px] text-slate-500">
             <div>
               <p>Printed on: {new Date().toLocaleString()}</p>
               <p className="italic font-medium">Computer Generated Fee Receipt</p>
             </div>
-            <div className="text-center border-t border-slate-400 pt-2 px-4">
+            <div className="text-center border-t border-slate-400 pt-2 print:pt-1 px-4">
               <p className="font-bold text-slate-800">Authorized Signatory</p>
             </div>
           </div>

@@ -350,28 +350,28 @@ function OPDFeeReceiptModal({ receipt, hospitalSettings, onClose }: { receipt: a
         initial={{ scale: 0.95, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         exit={{ scale: 0.95, opacity: 0 }}
-        className="print-content bg-white rounded-3xl p-8 max-w-md w-full shadow-2xl border border-slate-200 print:shadow-none print:border-none print:rounded-none"
+        className="print-content print-half-page bg-white rounded-3xl p-8 print:p-0 max-w-md w-full shadow-2xl border border-slate-200 print:shadow-none print:border-none print:rounded-none"
       >
-        <div className="border-2 border-slate-800 p-5 rounded-2xl bg-white text-slate-900">
-          <div className="text-center border-b-2 border-slate-800 pb-3 mb-4 flex flex-col items-center">
+        <div className="border-2 print:border border-slate-800 p-5 print:p-3 rounded-2xl print:rounded-lg bg-white text-slate-900">
+          <div className="text-center border-b-2 print:border-b border-slate-800 pb-3 mb-4 print:pb-2 print:mb-2 flex flex-col items-center">
             {hospitalSettings.logoUrl && (
-              <img src={hospitalSettings.logoUrl} alt="Logo" className="h-14 object-contain mb-2" />
+              <img src={hospitalSettings.logoUrl} alt="Logo" className="h-14 print:h-10 object-contain mb-2 print:mb-1" />
             )}
-            <h2 className="text-lg font-black uppercase text-slate-900 font-display">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
-            <p className="text-[10px] text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
-            <span className="mt-2 px-3 py-0.5 bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest rounded-full">
+            <h2 className="text-lg print:text-sm font-black uppercase text-slate-900 font-display leading-tight">{hospitalSettings.hospitalName || 'ANAND HOSPITAL & EYE CARE CENTER'}</h2>
+            <p className="text-[10px] print:text-[9px] text-slate-600">{hospitalSettings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
+            <span className="mt-2 print:mt-1 px-3 py-0.5 print:px-2 bg-slate-900 text-white text-[10px] print:text-[8.5px] font-black uppercase tracking-widest rounded-full">
               OPD Fee Receipt
             </span>
           </div>
-          <div className="space-y-2 text-xs mb-4 bg-slate-50 p-3 rounded-xl border border-slate-200">
-            <div className="flex justify-between"><span className="font-bold text-slate-500">Receipt No:</span><span className="font-mono font-bold">{receipt.id}</span></div>
-            <div className="flex justify-between"><span className="font-bold text-slate-500">Date:</span><span className="font-mono">{receipt.date}</span></div>
-            <div className="flex justify-between"><span className="font-bold text-slate-500">Patient:</span><span className="font-black">{receipt.patient}</span></div>
-            {receipt.doctor && <div className="flex justify-between"><span className="font-bold text-slate-500">Doctor:</span><span className="font-bold">{receipt.doctor}</span></div>}
-            <div className="flex justify-between"><span className="font-bold text-slate-500">Payment:</span><span className="font-bold text-emerald-700">{receipt.payment || 'Cash'}</span></div>
+          <div className="space-y-2 print:space-y-0 print:grid print:grid-cols-2 print:gap-x-4 print:gap-y-1 text-xs print:text-[10px] mb-4 print:mb-2 bg-slate-50 p-3 print:px-2.5 print:py-1.5 rounded-xl print:rounded-md border border-slate-200">
+            <div className="flex justify-between gap-2"><span className="font-bold text-slate-500">Receipt No:</span><span className="font-mono font-bold">{receipt.id}</span></div>
+            <div className="flex justify-between gap-2"><span className="font-bold text-slate-500">Date:</span><span className="font-mono">{receipt.date}</span></div>
+            <div className="flex justify-between gap-2"><span className="font-bold text-slate-500">Patient:</span><span className="font-black truncate">{receipt.patient}</span></div>
+            {receipt.doctor && <div className="flex justify-between gap-2"><span className="font-bold text-slate-500">Doctor:</span><span className="font-bold truncate">{receipt.doctor}</span></div>}
+            <div className="flex justify-between gap-2"><span className="font-bold text-slate-500">Payment:</span><span className="font-bold text-emerald-700">{receipt.payment || 'Cash'}</span></div>
           </div>
           {receipt.lineItems && receipt.lineItems.length > 0 && (
-            <div className="mb-4 text-xs border-t border-slate-200 pt-2 space-y-1">
+            <div className="mb-4 print:mb-2 text-xs print:text-[10px] border-t border-slate-200 pt-2 print:pt-1 space-y-1 print:space-y-0.5">
               {receipt.lineItems.map((it: any, idx: number) => (
                 <div key={idx} className="flex justify-between">
                   <span className="text-slate-700">{it.name}</span>
@@ -380,7 +380,7 @@ function OPDFeeReceiptModal({ receipt, hospitalSettings, onClose }: { receipt: a
               ))}
             </div>
           )}
-          <div className="border-t-2 border-slate-800 pt-3 flex justify-between text-base font-black">
+          <div className="border-t-2 print:border-t border-slate-800 pt-3 print:pt-1.5 flex justify-between text-base print:text-xs font-black">
             <span>Total Fee Paid:</span>
             <span className="font-mono">₹{Number(receipt.amount || 0).toLocaleString()}.00</span>
           </div>

@@ -228,57 +228,57 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-12 print:p-0 print-content print:overflow-visible">
+        <div className="flex-1 overflow-y-auto p-12 print:p-0 print-content print-single-page print:overflow-visible">
           <div className="w-full border-2 border-slate-900 min-h-[800px] flex flex-col bg-white print:min-h-0">
             {/* Header */}
-            <div className="p-8 border-b-4 border-slate-900 flex justify-between items-center gap-6 bg-white">
-              <div className="flex items-center gap-6">
+            <div className="p-8 print:px-5 print:py-3 border-b-4 print:border-b-2 border-slate-900 flex justify-between items-center gap-6 print:gap-4 bg-white">
+              <div className="flex items-center gap-6 print:gap-4">
                 {settings.logoUrl && (
-                  <img src={settings.logoUrl} alt="Hospital Logo" className="h-24 w-24 max-w-[220px] object-contain rounded-xl border-2 border-slate-300 p-1.5 bg-white shrink-0 shadow-sm" />
+                  <img src={settings.logoUrl} alt="Hospital Logo" className="h-24 w-24 print:h-16 print:w-16 max-w-[220px] object-contain rounded-xl border-2 border-slate-300 p-1.5 print:p-1 bg-white shrink-0 shadow-sm print:shadow-none" />
                 )}
                 <div>
-                  <h1 className="text-4xl font-black text-slate-950 tracking-tight uppercase leading-tight">{settings.hospitalName || 'Anand Hospital & Eye Care Center'}</h1>
-                  <div className="mt-2.5 text-xs text-slate-700 space-y-1 font-extrabold uppercase tracking-wider">
+                  <h1 className="text-4xl print:text-2xl font-black text-slate-950 tracking-tight uppercase leading-tight">{settings.hospitalName || 'Anand Hospital & Eye Care Center'}</h1>
+                  <div className="mt-2.5 print:mt-1 text-xs print:text-[10px] text-slate-700 space-y-1 print:space-y-0.5 font-extrabold uppercase tracking-wider">
                     <p>{settings.fullAddress || 'Near New Maruti showroom Bansi Road Bargadwa, Basti UP - 272002'}</p>
                     <p>Phone: {settings.phoneNumbers || '+91 7015022218'} | {settings.primaryEmail || 'info@anand.com'}</p>
                   </div>
                 </div>
               </div>
               <div className="text-right shrink-0">
-                <h2 className="text-2xl font-black text-slate-950 uppercase tracking-widest border-b-4 border-brand-primary inline-block pb-0.5 mb-2">Prescription</h2>
-                <p className="text-xs font-extrabold text-slate-700">DATE: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
+                <h2 className="text-2xl print:text-lg font-black text-slate-950 uppercase tracking-widest border-b-4 print:border-b-2 border-brand-primary inline-block pb-0.5 mb-2 print:mb-1">Prescription</h2>
+                <p className="text-xs print:text-[10px] font-extrabold text-slate-700">DATE: {new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</p>
               </div>
             </div>
 
             {/* Patient Info Bar */}
             <div className="grid grid-cols-4 border-b-2 border-slate-900 bg-slate-50">
-              <div className="p-4 border-r-2 border-slate-900">
-                <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Patient Name</p>
-                <p className="text-sm font-black text-slate-800 uppercase">{livePatient?.name || '________________'}</p>
+              <div className="p-4 print:px-3 print:py-2 border-r-2 border-slate-900">
+                <p className="text-[10px] print:text-[9px] font-black text-slate-400 uppercase mb-1 print:mb-0.5">Patient Name</p>
+                <p className="text-sm print:text-xs font-black text-slate-800 uppercase">{livePatient?.name || '________________'}</p>
               </div>
-              <div className="p-4 border-r-2 border-slate-900">
-                <p className="text-[10px] font-black text-slate-400 uppercase mb-1">ID / Age / Gender</p>
-                <p className="text-sm font-black text-slate-800">
+              <div className="p-4 print:px-3 print:py-2 border-r-2 border-slate-900">
+                <p className="text-[10px] print:text-[9px] font-black text-slate-400 uppercase mb-1 print:mb-0.5">ID / Age / Gender</p>
+                <p className="text-sm print:text-xs font-black text-slate-800">
                   #PAT-00{livePatient?.id || '____'} | {livePatient?.age || '__'}Y | {livePatient?.gender || '____'}
                 </p>
               </div>
-              <div className="p-4 border-r-2 border-slate-900">
-                <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Contact</p>
-                <p className="text-sm font-black text-slate-800">{patientMobile}</p>
+              <div className="p-4 print:px-3 print:py-2 border-r-2 border-slate-900">
+                <p className="text-[10px] print:text-[9px] font-black text-slate-400 uppercase mb-1 print:mb-0.5">Contact</p>
+                <p className="text-sm print:text-xs font-black text-slate-800">{patientMobile}</p>
               </div>
-              <div className="p-4">
-                <p className="text-[10px] font-black text-slate-400 uppercase mb-1">Consulting Doctor</p>
-                <p className="text-sm font-black text-slate-800 uppercase">{selectedDoctorName || '________________'}</p>
+              <div className="p-4 print:px-3 print:py-2">
+                <p className="text-[10px] print:text-[9px] font-black text-slate-400 uppercase mb-1 print:mb-0.5">Consulting Doctor</p>
+                <p className="text-sm print:text-xs font-black text-slate-800 uppercase">{selectedDoctorName || '________________'}</p>
                 {doctorDegree && (
-                  <p className="text-[11px] font-bold text-slate-700 mt-0.5">{doctorDegree}</p>
+                  <p className="text-[11px] print:text-[9px] font-bold text-slate-700 mt-0.5 leading-tight">{doctorDegree}</p>
                 )}
                 {doctorSpec && (
-                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5">{doctorSpec}</p>
+                  <p className="text-[10px] print:text-[8px] font-semibold text-slate-500 uppercase tracking-wide mt-0.5 leading-tight">{doctorSpec}</p>
                 )}
               </div>
-              <div className="col-span-4 px-4 py-3 border-t-2 border-slate-900 bg-white/70 flex items-center justify-between gap-4">
+              <div className="col-span-4 px-4 py-3 print:px-3 print:py-1.5 border-t-2 border-slate-900 bg-white/70 flex items-center justify-between gap-4">
                 <div className="flex-1 flex flex-wrap items-center gap-2">
-                  <span className="text-[10px] font-black text-slate-400 uppercase tracking-wider shrink-0">Patient Address:</span>
+                  <span className="text-[10px] print:text-[9px] font-black text-slate-400 uppercase tracking-wider shrink-0">Patient Address:</span>
                   {isEditingAddress || isEditingVitals ? (
                     <>
                       <div className="flex items-center gap-2 flex-1 max-w-2xl print:hidden">
@@ -299,12 +299,12 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                           </button>
                         )}
                       </div>
-                      <p className="hidden print:block text-xs font-extrabold text-slate-800 uppercase">
+                      <p className="hidden print:block text-[11px] font-extrabold text-slate-800 uppercase">
                         {patientAddress.trim() || '________________'}
                       </p>
                     </>
                   ) : (
-                    <p className="text-xs font-extrabold text-slate-800 uppercase">
+                    <p className="text-xs print:text-[11px] font-extrabold text-slate-800 uppercase">
                       {patientAddress.trim() || '________________'}
                     </p>
                   )}
@@ -324,12 +324,12 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
 
             {/* Vitals Record Section */}
             <div className="flex flex-1 border-slate-900">
-              <div className="w-1/4 p-4 border-r-2 border-slate-900 bg-slate-50/50">
-                <h4 className="text-[11px] font-black text-slate-900 uppercase tracking-widest mb-6 flex items-center gap-2">
+              <div className="w-1/4 p-4 print:p-3 border-r-2 border-slate-900 bg-slate-50/50">
+                <h4 className="text-[11px] print:text-[10px] font-black text-slate-900 uppercase tracking-widest mb-6 print:mb-3 flex items-center gap-2">
                   <div className="w-2 h-2 bg-brand-primary rounded-full"></div>
                   Vital Signs
                 </h4>
-                <div className="space-y-6">
+                <div className="space-y-6 print:space-y-3">
                   {[
                     { key: 'bp', label: 'B.P. (mmHg)', placeholder: '120/80', emptyLine: '___ / ___' },
                     { key: 'pulse', label: 'Pulse (/min)', placeholder: '72', emptyLine: '___' },
@@ -360,7 +360,12 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
                           )}
                         </div>
                       ) : (
-                        <p className="text-md font-black text-slate-800 border-b border-slate-200 pb-1 mt-1">
+                        <p className="text-md print:text-xs font-black text-slate-800 border-b border-slate-200 pb-1 print:pb-0.5 mt-1 print:mt-0.5">
+                          {(vitals as any)[field.key]?.trim() || field.emptyLine}
+                        </p>
+                      )}
+                      {isEditingVitals && (
+                        <p className="hidden print:block text-xs font-black text-slate-800 border-b border-slate-200 pb-0.5 mt-0.5">
                           {(vitals as any)[field.key]?.trim() || field.emptyLine}
                         </p>
                       )}
@@ -370,42 +375,42 @@ export function PrescriptionTemplate({ patient, onClose }: { patient: any, onClo
               </div>
 
               {/* Main Prescription Area */}
-              <div className="w-3/4 p-10 relative bg-white">
-                <div className="absolute top-8 left-8">
-                  <span className="text-5xl font-black text-slate-100 select-none pointer-events-none">Rx</span>
+              <div className="w-3/4 p-10 print:px-6 print:py-4 relative bg-white">
+                <div className="absolute top-8 left-8 print:top-3 print:left-5">
+                  <span className="text-5xl print:text-4xl font-black text-slate-200 select-none pointer-events-none">Rx</span>
                 </div>
-                <div className="mt-12 space-y-8">
-                  <div className="h-6 w-full border-b border-slate-100 flex items-end">
-                    <span className="text-[10px] font-bold text-slate-300 uppercase tracking-widest mr-4">Diagnosis / Notes:</span>
+                <div className="mt-12 print:mt-8 space-y-8 print:space-y-0">
+                  <div className="h-6 print:h-5 w-full border-b border-slate-200 flex items-end">
+                    <span className="text-[10px] print:text-[9px] font-bold text-slate-400 uppercase tracking-widest mr-4">Diagnosis / Notes:</span>
                   </div>
-                  {[...Array(15)].map((_, i) => (
-                    <div key={i} className="h-8 w-full border-b border-slate-100 opacity-30"></div>
+                  {[...Array(14)].map((_, i) => (
+                    <div key={i} className="h-8 print:h-7 w-full border-b border-slate-200/70"></div>
                   ))}
                 </div>
               </div>
             </div>
 
             {/* Footer */}
-            <div className="p-8 border-t-2 border-slate-900 flex justify-between items-end bg-slate-50/20">
-              <div className="space-y-1.5">
-                <p className="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Please bring this prescription for follow-up visits</p>
-                <p className="text-xs font-black text-brand-primary uppercase tracking-wider">Validity: 7 Days from date of issue</p>
+            <div className="p-8 print:px-5 print:py-3 border-t-2 border-slate-900 flex justify-between items-end bg-slate-50/20">
+              <div className="space-y-1.5 print:space-y-0.5">
+                <p className="text-[10px] print:text-[9px] font-bold text-slate-500 uppercase tracking-widest">Please bring this prescription for follow-up visits</p>
+                <p className="text-xs print:text-[11px] font-black text-brand-primary uppercase tracking-wider">Validity: 7 Days from date of issue</p>
               </div>
-              <div className="text-center w-64 border-t-2 border-slate-900 pt-2">
-                <p className="text-xs font-black text-slate-800 mb-0.5 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
+              <div className="text-center w-64 print:w-52 border-t-2 border-slate-900 pt-2 print:pt-1">
+                <p className="text-xs print:text-[11px] font-black text-slate-800 mb-0.5 uppercase">{selectedDoctorName || 'Consulting Doctor'}</p>
                 {doctorDegree && (
-                  <p className="text-[11px] font-bold text-slate-700 leading-snug">{doctorDegree}</p>
+                  <p className="text-[11px] print:text-[9px] font-bold text-slate-700 leading-snug">{doctorDegree}</p>
                 )}
                 {(doctorSpec || !doctorDegree) && (
-                  <p className="text-[10px] font-semibold text-slate-500 uppercase tracking-widest mt-0.5 leading-none">
+                  <p className="text-[10px] print:text-[8px] font-semibold text-slate-500 uppercase tracking-widest mt-0.5 leading-none">
                     {doctorSpec || 'Ophthalmology'}
                   </p>
                 )}
-                <p className="text-[10px] font-medium text-slate-300 mt-1 uppercase tracking-widest">Digital Signature</p>
+                <p className="text-[10px] print:text-[8px] font-medium text-slate-400 mt-1 print:mt-0.5 uppercase tracking-widest">Authorized Signature</p>
               </div>
             </div>
-            <div className="px-8 py-3 border-t-2 border-slate-900 bg-slate-100/70 flex items-center justify-between">
-              <p className="text-xs font-black text-slate-800 uppercase tracking-wider">
+            <div className="px-8 py-3 print:px-5 print:py-1.5 border-t-2 border-slate-900 bg-slate-100/70 flex items-center justify-between">
+              <p className="text-xs print:text-[10px] font-black text-slate-800 uppercase tracking-wider">
                 Remarks: Not for Medico legal Purposes
               </p>
             </div>
